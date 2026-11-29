@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'core/app_language.dart';
 import 'home_screen.dart';
+import 'services/chat_notification_service.dart';
 import 'services/presence_service.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -19,8 +20,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   void initState() {
     super.initState();
 
-    // Trigger immediate device GPS location fetch & database update on app first open
-    PresenceService.startPeriodicPing();
+    // Restore cached coordinates immediately without popping permission dialogs during splash
+    PresenceService.restoreCachedLocation();
 
     _controller = AnimationController(
       vsync: this,
@@ -47,10 +48,14 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   }
 
   Future<void> _navigateToHome() async {
-    // Fetch live device GPS location and save to storage/database immediately on app launch
-    await PresenceService.pingServer();
+    PresenceService.restoreCachedLocation();
 
-    await Future.delayed(const Duration(milliseconds: 1400));
+    final bool launchedFromNotif = ChatNotificationService.hasPendingNotification;
+    await Future.delayed(
+      launchedFromNotif
+          ? const Duration(milliseconds: 150)
+          : const Duration(milliseconds: 1400),
+    );
     if (!mounted) return;
 
     Navigator.pushReplacement(
@@ -63,7 +68,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
             child: child,
           );
         },
-        transitionDuration: const Duration(milliseconds: 600),
+        transitionDuration: Duration(milliseconds: launchedFromNotif ? 150 : 600),
       ),
     );
   }

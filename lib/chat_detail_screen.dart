@@ -44,6 +44,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   Timer? _pollingTimer;
   bool _isUserOnline = false;
   String? _lastSeenText;
+  bool _isBlocked = false;
+  bool _blockedByMe = false;
+  int? _blockedById;
+  bool _isActionInProgress = false;
 
   @override
   void initState() {
@@ -52,6 +56,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     _referencedCard = widget.card;
     _isUserOnline = widget.chatData['isOnline'] == true || widget.chatData['is_online'] == true;
     _lastSeenText = widget.chatData['last_seen']?.toString() ?? widget.chatData['lastSeen']?.toString();
+    _isBlocked = widget.chatData['is_blocked'] == true || widget.chatData['isBlocked'] == true;
+    _blockedByMe = widget.chatData['blocked_by_me'] == true || widget.chatData['blockedByMe'] == true;
+    final rawBlockedById = widget.chatData['blocked_by_id'] ?? widget.chatData['blockedById'];
+    _blockedById = rawBlockedById is int ? rawBlockedById : int.tryParse(rawBlockedById?.toString() ?? '');
 
     // Register active conversation ID & target user ID to suppress notifications for current open chat
     ChatNotificationService.activeConversationId = widget.conversationId;
@@ -80,36 +88,51 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     super.dispose();
   }
 
+  void _applyBlockStatus(ChatBlockStatus? status) {
+    if (status == null) return;
+    _isBlocked = status.isBlocked;
+    _blockedByMe = status.blockedByMe;
+    _blockedById = status.blockedById;
+  }
+
+  bool _blockStatusDiffers(ChatBlockStatus? status) {
+    if (status == null) return false;
+    return status.isBlocked != _isBlocked ||
+        status.blockedByMe != _blockedByMe ||
+        status.blockedById != _blockedById;
+  }
+
   Future<void> _pollNewMessages() async {
     if (_conversationId == null || !mounted) return;
 
     _fetchTargetUserStatus();
 
-    final newMessages = await ChatService.fetchMessages(_conversationId!);
-    if (!mounted) return;
+    final result = await ChatService.fetchMessagesWithStatus(_conversationId!);
+    if (!mounted || !result.success) return;
 
-    if (newMessages.isNotEmpty) {
-      final existingIds = _messages.map((m) => m.id).toSet();
-      final bool hasNewIncomingMessage = newMessages.any((m) => !existingIds.contains(m.id));
-      bool hasChanges = newMessages.length != _messages.length;
-      if (!hasChanges) {
-        for (int i = 0; i < newMessages.length; i++) {
-          if (newMessages[i].id != _messages[i].id ||
-              newMessages[i].readAt != _messages[i].readAt ||
-              newMessages[i].createdAtHuman != _messages[i].createdAtHuman) {
-            hasChanges = true;
-            break;
-          }
+    final newMessages = result.messages;
+    final bool blockChanged = _blockStatusDiffers(result.blockStatus);
+    final existingIds = _messages.map((m) => m.id).toSet();
+    final bool hasNewIncomingMessage = newMessages.any((m) => !existingIds.contains(m.id));
+    bool hasChanges = newMessages.length != _messages.length;
+    if (!hasChanges) {
+      for (int i = 0; i < newMessages.length; i++) {
+        if (newMessages[i].id != _messages[i].id ||
+            newMessages[i].readAt != _messages[i].readAt ||
+            newMessages[i].formattedTime != _messages[i].formattedTime) {
+          hasChanges = true;
+          break;
         }
       }
+    }
 
-      if (hasChanges) {
-        setState(() {
-          _messages = newMessages;
-        });
-        if (hasNewIncomingMessage) {
-          _scrollToBottom();
-        }
+    if (hasChanges || blockChanged) {
+      setState(() {
+        _messages = newMessages;
+        _applyBlockStatus(result.blockStatus);
+      });
+      if (hasNewIncomingMessage) {
+        _scrollToBottom();
       }
     }
   }
@@ -121,30 +144,40 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
     _fetchTargetUserStatus();
 
+    ChatStartResult? startResult;
     // If conversationId is not passed, start or retrieve conversation using targetUserId
     if (_conversationId == null && widget.targetUserId != null) {
-      _conversationId = await ChatService.startConversation(
+      startResult = await ChatService.startConversationWithStatus(
         widget.targetUserId!,
         cardType: 'live_work',
         cardId: widget.card?.id,
       );
+      _conversationId = startResult.conversationId;
     } else if (_conversationId == null && widget.chatData['id'] != null) {
       final parsedId = int.tryParse(widget.chatData['id'].toString());
       if (parsedId != null) {
-        _conversationId = await ChatService.startConversation(
+        startResult = await ChatService.startConversationWithStatus(
           parsedId,
           cardType: 'live_work',
           cardId: widget.card?.id,
         );
+        _conversationId = startResult.conversationId;
       }
+    }
+
+    if (startResult != null && startResult.conversationId != null) {
+      _applyBlockStatus(startResult.blockStatus);
     }
 
     if (_conversationId != null) {
       ChatNotificationService.activeConversationId = _conversationId;
-      final fetchedMessages = await ChatService.fetchMessages(_conversationId!);
+      final result = await ChatService.fetchMessagesWithStatus(_conversationId!);
       if (!mounted) return;
       setState(() {
-        _messages = fetchedMessages;
+        if (result.success) {
+          _messages = result.messages;
+          _applyBlockStatus(result.blockStatus);
+        }
         _isLoading = false;
       });
       _scrollToBottom();
@@ -175,13 +208,22 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
-    if (text.isEmpty || _isSending) return;
+    if (text.isEmpty || _isSending || _isBlocked) return;
 
     if (_conversationId == null && widget.targetUserId != null) {
-      _conversationId = await ChatService.startConversation(widget.targetUserId!);
+      final startResult = await ChatService.startConversationWithStatus(widget.targetUserId!);
+      _conversationId = startResult.conversationId;
+      if (mounted && _conversationId != null) {
+        _applyBlockStatus(startResult.blockStatus);
+      }
     }
 
     if (!mounted) return;
+
+    if (_isBlocked) {
+      setState(() {});
+      return;
+    }
 
     if (_conversationId == null) {
       AppDialogs.showToastModal(
@@ -211,11 +253,176 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       }
     });
 
+    if (newMsg == null) {
+      await _pollNewMessages();
+      return;
+    }
+
     _scrollToBottom();
   }
 
+  Future<bool> _showActionConfirmDialog({
+    required String title,
+    required String message,
+    required String confirmLabel,
+    required Color confirmColor,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppTheme.surface(dialogContext),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: AppTheme.border(dialogContext)),
+          ),
+          title: Text(
+            title,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: AppTheme.textPrimary(dialogContext),
+            ),
+          ),
+          content: Text(
+            message,
+            style: TextStyle(color: AppTheme.textSecondary(dialogContext)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(
+                dialogContext.tr('cancel'),
+                style: TextStyle(color: AppTheme.textSecondary(dialogContext)),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: confirmColor,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                elevation: 0,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(
+                confirmLabel,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    return confirmed == true;
+  }
+
+  Future<void> _handleBlockUser() async {
+    if (_conversationId == null || _isActionInProgress) return;
+    final name = widget.chatData['name']?.toString() ?? context.tr('user_fallback');
+
+    final confirmed = await _showActionConfirmDialog(
+      title: context.trParams('block_user_confirm_title', {'name': name}),
+      message: context.tr('block_user_confirm_desc'),
+      confirmLabel: context.tr('block_user'),
+      confirmColor: const Color(0xFFDC2626),
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _isActionInProgress = true);
+    final result = await ChatService.blockConversation(_conversationId!);
+    if (!mounted) return;
+
+    setState(() {
+      _isActionInProgress = false;
+      if (result.success) {
+        _applyBlockStatus(
+          result.blockStatus ?? const ChatBlockStatus(isBlocked: true, blockedByMe: true),
+        );
+      }
+    });
+
+    AppDialogs.showToastModal(
+      context,
+      message: result.success
+          ? context.trParams('user_blocked_success', {'name': name})
+          : result.message,
+      icon: result.success ? Icons.block_rounded : Icons.error_outline_rounded,
+      iconColor: result.success ? const Color(0xFFDC2626) : Colors.redAccent,
+      iconBgColor: const Color(0xFFFEE2E2),
+    );
+  }
+
+  Future<void> _handleUnblockUser() async {
+    if (_conversationId == null || _isActionInProgress) return;
+    final name = widget.chatData['name']?.toString() ?? context.tr('user_fallback');
+
+    final confirmed = await _showActionConfirmDialog(
+      title: context.trParams('unblock_user_confirm_title', {'name': name}),
+      message: context.trParams('unblock_user_confirm_desc', {'name': name}),
+      confirmLabel: context.tr('unblock_user'),
+      confirmColor: AppTheme.primary(context),
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _isActionInProgress = true);
+    final result = await ChatService.unblockConversation(_conversationId!);
+    if (!mounted) return;
+
+    setState(() {
+      _isActionInProgress = false;
+      if (result.success) {
+        _applyBlockStatus(
+          result.blockStatus ?? const ChatBlockStatus(isBlocked: false, blockedByMe: false),
+        );
+      }
+    });
+
+    if (result.success) {
+      AppDialogs.showToastModal(
+        context,
+        message: context.trParams('user_unblocked_success', {'name': name}),
+      );
+    } else {
+      AppDialogs.showToastModal(
+        context,
+        message: result.message,
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+        iconBgColor: const Color(0xFFFEE2E2),
+      );
+    }
+  }
+
+  Future<void> _handleDeleteChat() async {
+    if (_conversationId == null || _isActionInProgress) return;
+
+    final confirmed = await _showActionConfirmDialog(
+      title: context.tr('delete_chat_confirm_title'),
+      message: context.tr('delete_chat_confirm_desc'),
+      confirmLabel: context.tr('delete_chat'),
+      confirmColor: const Color(0xFFDC2626),
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _isActionInProgress = true);
+    final deleted = await ChatService.deleteConversation(_conversationId!);
+    if (!mounted) return;
+
+    setState(() => _isActionInProgress = false);
+
+    if (deleted) {
+      Navigator.pop(context, true);
+    } else {
+      AppDialogs.showToastModal(
+        context,
+        message: context.tr('error'),
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+        iconBgColor: const Color(0xFFFEE2E2),
+      );
+    }
+  }
+
   Future<void> _fetchTargetUserStatus() async {
-    if (widget.targetUserId == null) return;
+    if (widget.targetUserId == null || _isBlocked) return;
 
     try {
       final response = await ApiService.get('${ApiConfig.baseUrl}/users/${widget.targetUserId}/profile');
@@ -357,7 +564,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       ? const Icon(Icons.person, color: Colors.white, size: 20)
                       : null,
                 ),
-                if (_isUserOnline)
+                if (_isUserOnline && !_isBlocked)
                   Positioned(
                     right: 0,
                     bottom: 0,
@@ -380,6 +587,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 children: [
                   Text(
                     name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -388,20 +597,39 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   ),
                   Row(
                     children: [
-                      if (_isUserOnline) ...[
-                        const Icon(Icons.brightness_1_rounded, color: Color(0xFF10B981), size: 8),
+                      if (_isBlocked) ...[
+                        const Icon(Icons.block_rounded, color: Color(0xFFDC2626), size: 12),
                         const SizedBox(width: 4),
-                      ],
-                      Text(
-                        _formattedSubtitle,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: _isUserOnline ? FontWeight.bold : FontWeight.normal,
-                          color: _isUserOnline ? const Color(0xFF10B981) : AppTheme.textSecondary(context),
+                        Flexible(
+                          child: Text(
+                            context.tr('blocked'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFDC2626),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      ] else ...[
+                        if (_isUserOnline) ...[
+                          const Icon(Icons.brightness_1_rounded, color: Color(0xFF10B981), size: 8),
+                          const SizedBox(width: 4),
+                        ],
+                        Flexible(
+                          child: Text(
+                            _formattedSubtitle,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: _isUserOnline ? FontWeight.bold : FontWeight.normal,
+                              color: _isUserOnline ? const Color(0xFF10B981) : AppTheme.textSecondary(context),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ],
@@ -410,12 +638,101 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           ],
         ),
         actions: [
-          IconButton(
+          if (_isBlocked)
+            Container(
+              margin: const EdgeInsets.only(right: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppTheme.isDark(context) ? const Color(0xFF450A0A) : const Color(0xFFFEE2E2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFCA5A5)),
+              ),
+              child: Text(
+                context.tr('blocked'),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFFDC2626),
+                ),
+              ),
+            ),
+          PopupMenuButton<String>(
             icon: Icon(
-              Icons.refresh_rounded,
+              Icons.more_vert_rounded,
               color: AppTheme.textPrimary(context),
             ),
-            onPressed: _initAndLoadMessages,
+            color: AppTheme.surface(context),
+            enabled: !_isActionInProgress && _conversationId != null,
+            onSelected: (value) {
+              if (value == 'block') {
+                _handleBlockUser();
+              } else if (value == 'unblock') {
+                _handleUnblockUser();
+              } else if (value == 'delete') {
+                _handleDeleteChat();
+              }
+            },
+            itemBuilder: (menuContext) {
+              final items = <PopupMenuEntry<String>>[];
+              if (!_isBlocked) {
+                items.add(
+                  PopupMenuItem<String>(
+                    value: 'block',
+                    child: Row(
+                      children: [
+                        Icon(Icons.block_rounded, size: 18, color: AppTheme.textPrimary(menuContext)),
+                        const SizedBox(width: 10),
+                        Text(
+                          menuContext.tr('block_user'),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textPrimary(menuContext),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              } else if (_blockedByMe) {
+                items.add(
+                  PopupMenuItem<String>(
+                    value: 'unblock',
+                    child: Row(
+                      children: [
+                        Icon(Icons.check_circle_outline_rounded, size: 18, color: primaryDark),
+                        const SizedBox(width: 10),
+                        Text(
+                          menuContext.tr('unblock_user'),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: primaryDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+              items.add(
+                PopupMenuItem<String>(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                      const SizedBox(width: 10),
+                      Text(
+                        menuContext.tr('delete_chat'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFDC2626),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+              return items;
+            },
           ),
         ],
       ),
@@ -468,7 +785,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     );
   }
 
-  Widget _buildWorkCardBubble(Map<String, dynamic>? meta) {
+  Widget _buildWorkCardBubble(Map<String, dynamic>? meta, {bool cardDeleted = false, bool cardExpired = false}) {
     final primaryDark = AppTheme.primary(context);
     final isDark = AppTheme.isDark(context);
     final title = meta?['title']?.toString() ?? context.tr('work_card');
@@ -479,6 +796,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     final description = meta?['description']?.toString();
     final schedule = meta?['schedule']?.toString();
     final tags = meta?['tags'] is List ? (meta!['tags'] as List).map((e) => e.toString()).toList() : <String>[];
+    final bool isDeleted = cardDeleted || (meta?['card_deleted'] == true);
+    final bool isExpired = cardExpired || (meta?['card_expired'] == true);
 
     return Container(
       width: double.infinity,
@@ -517,7 +836,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary(context),
+                        decoration: isDeleted ? TextDecoration.lineThrough : null,
+                        color: isDeleted ? AppTheme.textSecondary(context) : AppTheme.textPrimary(context),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -535,7 +855,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: primaryDark,
+                  color: isDeleted ? AppTheme.textSecondary(context) : primaryDark,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -621,40 +941,91 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             ),
           ],
           const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            height: 34,
-            child: OutlinedButton.icon(
-              onPressed: () {
-                if (_referencedCard != null) {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => CardDetailScreen(card: _referencedCard!)),
-                  );
-                }
-              },
-              icon: Icon(
-                Icons.open_in_new_rounded,
-                size: 14,
-                color: isDark ? const Color(0xFF2DD4BF) : primaryDark,
+          if (isDeleted)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF3F1D24) : const Color(0xFFFFF1F2),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: isDark ? const Color(0xFF881337) : const Color(0xFFFECDD3)),
               ),
-              label: Text(
-                context.tr('view_live_work'),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.delete_outline_rounded, size: 14, color: isDark ? const Color(0xFFFDA4AF) : const Color(0xFFBE123C)),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Listing Deleted / No Longer Available',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? const Color(0xFFFDA4AF) : const Color(0xFFBE123C),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (isExpired)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppTheme.subtleBackground(context),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppTheme.border(context)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.schedule_rounded, size: 14, color: AppTheme.textSecondary(context)),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Card Expired',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textSecondary(context),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            SizedBox(
+              width: double.infinity,
+              height: 34,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  if (_referencedCard != null) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => CardDetailScreen(card: _referencedCard!)),
+                    );
+                  }
+                },
+                icon: Icon(
+                  Icons.open_in_new_rounded,
+                  size: 14,
                   color: isDark ? const Color(0xFF2DD4BF) : primaryDark,
                 ),
-              ),
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(
-                  color: isDark ? const Color(0xFF2DD4BF) : primaryDark,
-                  width: 1.2,
+                label: Text(
+                  context.tr('view_live_work'),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? const Color(0xFF2DD4BF) : primaryDark,
+                  ),
                 ),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(
+                    color: isDark ? const Color(0xFF2DD4BF) : primaryDark,
+                    width: 1.2,
+                  ),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -676,6 +1047,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         : (isMe ? const Color(0xFF166534) : const Color(0xFF64748B));
 
     final bool isWorkCard = msg.type == 'work_card' || (msg.meta != null && msg.meta!['title'] != null);
+    final String? messageTime = msg.formattedTime;
 
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
@@ -710,7 +1082,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (isWorkCard) ...[
-              _buildWorkCardBubble(msg.meta),
+              _buildWorkCardBubble(
+                msg.meta,
+                cardDeleted: msg.cardDeleted,
+                cardExpired: msg.cardExpired,
+              ),
               const SizedBox(height: 6),
             ],
 
@@ -742,9 +1118,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 const Spacer(),
-                if (msg.createdAtHuman != null && msg.createdAtHuman!.isNotEmpty)
+                if (messageTime != null && messageTime.isNotEmpty)
                   Text(
-                    msg.createdAtHuman!,
+                    messageTime,
                     style: TextStyle(
                       fontSize: 10,
                       color: timestampColor,
@@ -770,6 +1146,72 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   Widget _buildInputBar() {
     final primaryDark = AppTheme.primary(context);
+    final name = widget.chatData['name']?.toString() ?? context.tr('user_fallback');
+
+    if (_isBlocked) {
+      final isDark = AppTheme.isDark(context);
+      final bannerBg = _blockedByMe
+          ? (isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC))
+          : (isDark ? const Color(0xFF450A0A) : const Color(0xFFFEF2F2));
+      final bannerTextColor = _blockedByMe
+          ? AppTheme.textSecondary(context)
+          : const Color(0xFFDC2626);
+
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: bannerBg,
+          border: Border(
+            top: BorderSide(
+              color: _blockedByMe ? AppTheme.border(context) : const Color(0xFFFCA5A5),
+            ),
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Row(
+            children: [
+              Icon(
+                Icons.block_rounded,
+                size: 18,
+                color: _blockedByMe ? AppTheme.textSecondary(context) : const Color(0xFFDC2626),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _blockedByMe
+                      ? context.trParams('you_blocked_user', {'name': name})
+                      : context.tr('chat_blocked_cannot_message'),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: bannerTextColor,
+                  ),
+                ),
+              ),
+              if (_blockedByMe) ...[
+                const SizedBox(width: 10),
+                ElevatedButton(
+                  onPressed: _isActionInProgress ? null : _handleUnblockUser,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryDark,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: Text(
+                    context.tr('unblock'),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

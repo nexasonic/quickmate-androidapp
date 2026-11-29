@@ -51,18 +51,17 @@ class _ChatListScreenState extends State<ChatListScreen> {
     if (!AuthService.isLoggedIn() || !mounted) return;
 
     final convos = await ChatService.fetchConversations();
-    if (!mounted) return;
+    if (!mounted || !ChatService.lastConversationsFetchSucceeded) return;
 
-    if (convos.isNotEmpty) {
-      setState(() {
-        _conversations = convos;
-      });
-    }
+    setState(() {
+      _conversations = convos;
+    });
   }
 
   Future<void> _loadConversations() async {
     _isLoggedIn = AuthService.isLoggedIn();
     if (!_isLoggedIn) {
+      ChatService.resetUnreadCount();
       if (!mounted) return;
       setState(() {
         _isLoading = false;
@@ -96,10 +95,19 @@ class _ChatListScreenState extends State<ChatListScreen> {
           children: [
             // Top Header
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+              padding: const EdgeInsets.fromLTRB(8, 16, 20, 16),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  IconButton(
+                    icon: Icon(
+                      Icons.arrow_back_rounded,
+                      color: AppTheme.textPrimary(context),
+                      size: 26,
+                    ),
+                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                    onPressed: () => Navigator.maybePop(context),
+                  ),
+                  const SizedBox(width: 4),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,6 +120,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                             color: AppTheme.textPrimary(context),
                             height: 1.1,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -302,6 +312,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 'name': convo.otherUserName,
                 'avatar': convo.otherUserAvatar ?? '',
                 'isOnline': convo.isOnline,
+                'is_blocked': convo.isBlocked,
+                'blocked_by_me': convo.blockedByMe,
+                'blocked_by_id': convo.blockedById,
               },
             ),
           ),
@@ -343,7 +356,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
                     width: 12,
                     height: 12,
                     decoration: BoxDecoration(
-                      color: convo.isOnline ? const Color(0xFF10B981) : const Color(0xFFCBD5E1),
+                      color: convo.isBlocked
+                          ? const Color(0xFFDC2626)
+                          : (convo.isOnline ? const Color(0xFF10B981) : const Color(0xFFCBD5E1)),
                       shape: BoxShape.circle,
                       border: Border.all(color: AppTheme.surface(context), width: 2),
                     ),
@@ -368,13 +383,17 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    _formatLastMessage(convo.lastMessageBody, context),
+                    convo.isBlocked
+                        ? '[${context.tr('blocked')}] ${_formatLastMessage(convo.lastMessageBody, context)}'
+                        : _formatLastMessage(convo.lastMessageBody, context),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: convo.unreadCount > 0 ? FontWeight.bold : FontWeight.w500,
-                      color: convo.unreadCount > 0 ? primaryDark : AppTheme.textSecondary(context),
+                      color: convo.isBlocked
+                          ? const Color(0xFFDC2626)
+                          : (convo.unreadCount > 0 ? primaryDark : AppTheme.textSecondary(context)),
                     ),
                   ),
                 ],
@@ -390,9 +409,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: convo.isOnline
-                        ? (AppTheme.isDark(context) ? const Color(0xFF064E3B) : const Color(0xFFDCFCE7))
-                        : (AppTheme.isDark(context) ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+                    color: convo.isBlocked
+                        ? (AppTheme.isDark(context) ? const Color(0xFF450A0A) : const Color(0xFFFEE2E2))
+                        : convo.isOnline
+                            ? (AppTheme.isDark(context) ? const Color(0xFF064E3B) : const Color(0xFFDCFCE7))
+                            : (AppTheme.isDark(context) ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
@@ -402,19 +423,23 @@ class _ChatListScreenState extends State<ChatListScreen> {
                         width: 6,
                         height: 6,
                         decoration: BoxDecoration(
-                          color: convo.isOnline ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                          color: convo.isBlocked
+                              ? const Color(0xFFDC2626)
+                              : (convo.isOnline ? const Color(0xFF10B981) : const Color(0xFF94A3B8)),
                           shape: BoxShape.circle,
                         ),
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        _formatLastSeen(convo, context),
+                        convo.isBlocked ? context.tr('blocked') : _formatLastSeen(convo, context),
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: convo.isOnline
-                              ? (AppTheme.isDark(context) ? const Color(0xFF4ADE80) : const Color(0xFF166534))
-                              : AppTheme.textSecondary(context),
+                          color: convo.isBlocked
+                              ? const Color(0xFFDC2626)
+                              : convo.isOnline
+                                  ? (AppTheme.isDark(context) ? const Color(0xFF4ADE80) : const Color(0xFF166534))
+                                  : AppTheme.textSecondary(context),
                         ),
                       ),
                     ],

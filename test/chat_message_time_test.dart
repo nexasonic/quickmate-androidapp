@@ -116,8 +116,24 @@ class _MockChatHttpRequest implements HttpClientRequest {
               'sender_id': 1,
               'is_from_me': true,
               'body': 'hi',
-              'created_at': '2026-11-27T12:34:43.000000Z',
+              'created_at': '2026-11-27 14:34:43',
               'created_at_human': '11 seconds ago',
+            },
+            {
+              'id': 200,
+              'conversation_id': 1,
+              'sender_id': 2,
+              'is_from_me': false,
+              'body': 'Referenced Live Work: Web Developer',
+              'type': 'work_card',
+              'meta': {
+                'title': 'Web Developer',
+                'subtitle': 'IT & Software',
+                'badge': 'Live Work',
+                'budget': 'Negotiable',
+              },
+              'created_at': '2026-11-27 04:05:00',
+              'created_at_human': '3 minutes ago',
             },
           ],
         }),
@@ -198,10 +214,18 @@ class _MockChatHttpResponse extends Stream<List<int>> implements HttpClientRespo
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+String _expectedAmPm(DateTime dt) {
+  final local = dt.toLocal();
+  final period = local.hour >= 12 ? 'PM' : 'AM';
+  final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  final minute = local.minute.toString().padLeft(2, '0');
+  return '$hour12:$minute $period';
+}
+
 void main() {
-  test('ChatMessageModel formats raw ISO created_at when created_at_human is missing or ISO', () {
-    final nowUtc = DateTime.now().toUtc();
-    final freshIso = '${nowUtc.toIso8601String().split('.').first}.000000Z';
+  test('ChatMessageModel formats timestamps as local AM/PM time only', () {
+    const utcIso = '2026-11-27T12:34:43.000000Z';
+    final expectedUtcLocal = _expectedAmPm(DateTime.parse(utcIso));
 
     final msgMissingHuman = ChatMessageModel.fromJson({
       'id': 1,
@@ -209,10 +233,11 @@ void main() {
       'sender_id': 2,
       'is_from_me': true,
       'body': 'Hi',
-      'created_at': freshIso,
+      'created_at': utcIso,
     });
-    expect(msgMissingHuman.createdAtHuman, equals('Just now'));
-    expect(msgMissingHuman.createdAtHuman, isNot(contains('000000Z')));
+    expect(msgMissingHuman.formattedTime, equals(expectedUtcLocal));
+    expect(msgMissingHuman.createdAtHuman, equals(expectedUtcLocal));
+    expect(msgMissingHuman.formattedTime, isNot(contains('000000Z')));
 
     final msgIsoInHuman = ChatMessageModel.fromJson({
       'id': 2,
@@ -220,29 +245,35 @@ void main() {
       'sender_id': 2,
       'is_from_me': true,
       'body': 'Hi',
-      'created_at_human': freshIso,
+      'created_at_human': utcIso,
     });
-    expect(msgIsoInHuman.createdAtHuman, equals('Just now'));
+    expect(msgIsoInHuman.formattedTime, equals(expectedUtcLocal));
 
-    final msgWithServerHuman = ChatMessageModel.fromJson({
+    final msgWithServerRelativeHuman = ChatMessageModel.fromJson({
       'id': 3,
       'conversation_id': 10,
       'sender_id': 2,
       'is_from_me': true,
       'body': 'hi',
-      'created_at': '2026-11-27T12:34:43.000000Z',
+      'created_at': utcIso,
       'created_at_human': '11 seconds ago',
     });
-    expect(msgWithServerHuman.createdAtHuman, equals('11 seconds ago'));
+    expect(msgWithServerRelativeHuman.formattedTime, equals(expectedUtcLocal));
+    expect(msgWithServerRelativeHuman.formattedTime, isNot(contains('ago')));
 
-    final fixedNow = DateTime.utc(2026, 11, 27, 12, 40, 0).toLocal();
-    expect(
-      ChatMessageModel.formatCreatedAtHuman(null, '2026-11-27T12:35:00.000000Z', now: fixedNow),
-      equals('5 m ago'),
-    );
+    // 12-hour boundary checks on local timestamps (time-only, no date)
+    expect(ChatMessageModel.formatCreatedAtHuman('3 minutes ago', '2026-01-15 00:05:00'), equals('12:05 AM'));
+    expect(ChatMessageModel.formatCreatedAtHuman('2 days ago', '2026-01-15 09:07:00'), equals('9:07 AM'));
+    expect(ChatMessageModel.formatCreatedAtHuman('1 month ago', '2026-01-15 12:00:00'), equals('12:00 PM'));
+    expect(ChatMessageModel.formatCreatedAtHuman(null, '2026-01-15 13:09:00'), equals('1:09 PM'));
+    expect(ChatMessageModel.formatCreatedAtHuman(null, '2026-01-15 23:59:00'), equals('11:59 PM'));
+
+    // Pre-formatted AM/PM fallback when created_at is absent, while rejecting relative strings
+    expect(ChatMessageModel.formatCreatedAtHuman('8:30pm', null), equals('8:30 PM'));
+    expect(ChatMessageModel.formatCreatedAtHuman('3 minutes ago', null), isNull);
   });
 
-  testWidgets('ChatDetailScreen displays Just now instead of raw 000000Z after sending a message', (tester) async {
+  testWidgets('ChatDetailScreen displays AM/PM time only on each message instead of relative ago text', (tester) async {
     HttpOverrides.global = _MockChatHttpOverrides();
     addTearDown(() => HttpOverrides.global = null);
 
@@ -260,7 +291,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('11 seconds ago'), findsOneWidget);
+    expect(find.text('4:05 AM'), findsOneWidget);
+    expect(find.text('2:34 PM'), findsOneWidget);
+    expect(find.textContaining('ago'), findsNothing);
+    expect(find.textContaining('2026'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'Hello there');
     await tester.tap(find.byIcon(Icons.send_rounded));
@@ -268,8 +302,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Hello there'), findsOneWidget);
-    expect(find.text('Just now'), findsOneWidget);
+    expect(find.text('Just now'), findsNothing);
+    expect(find.textContaining('ago'), findsNothing);
     expect(find.textContaining('000000Z'), findsNothing);
     expect(find.textContaining('T12:'), findsNothing);
+
+    final amPmWidgets = find.byWidgetPredicate(
+      (widget) => widget is Text && RegExp(r'^\d{1,2}:\d{2} (AM|PM)$').hasMatch(widget.data ?? ''),
+    );
+    expect(amPmWidgets, findsNWidgets(3));
   });
 }

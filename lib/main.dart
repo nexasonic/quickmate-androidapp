@@ -4,6 +4,7 @@ import 'core/app_language.dart';
 import 'core/app_theme.dart';
 import 'core/storage_service.dart';
 import 'services/background_location_service.dart';
+import 'services/chat_notification_service.dart';
 import 'splash_screen.dart';
 
 void main() async {
@@ -12,7 +13,10 @@ void main() async {
   initTheme();
   AppLanguage.initLanguage();
 
-  // Initialize and register 15-30 min silent background location task (WorkManager)
+  // Initialize local notifications early so cold-start notification taps are captured
+  await ChatNotificationService.initialize(null, false);
+
+  // Initialize and register 15-30 min silent background location & chat task (WorkManager)
   await BackgroundLocationManager.startPeriodicLocationTask();
 
   runApp(const MyApp());
@@ -30,6 +34,7 @@ class MyApp extends StatelessWidget {
           valueListenable: appLocaleNotifier,
           builder: (context, locale, child) {
             return MaterialApp(
+              navigatorKey: ChatNotificationService.navigatorKey,
               debugShowCheckedModeBanner: false,
               title: 'QuickMate',
               theme: AppTheme.lightTheme,

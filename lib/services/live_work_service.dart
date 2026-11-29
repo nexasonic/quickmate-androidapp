@@ -20,6 +20,16 @@ class PaginatedLiveWorkCards {
 }
 
 class LiveWorkService {
+  static const Duration _categoryCacheTtl = Duration(minutes: 5);
+  static final Map<int?, List<CategoryModel>> _categoriesCache = {};
+  static final Map<int?, DateTime> _categoriesCacheTimestamp = {};
+
+  /// Clear cached categories (e.g. for tests or manual hard refresh).
+  static void clearCategoryCache() {
+    _categoriesCache.clear();
+    _categoriesCacheTimestamp.clear();
+  }
+
   /// Fetch paginated Live Work cards with metadata (page, lastPage, hasMore).
   static Future<PaginatedLiveWorkCards> fetchLiveWorkCardsPaginated({
     String? search,
@@ -118,11 +128,21 @@ class LiveWorkService {
   }
 
   /// Fetch aggregated home feed for Live Works and categories.
-  static Future<Map<String, dynamic>> fetchHomeData({double? lat, double? lng}) async {
-    String url = ApiConfig.home;
-    if (lat != null && lng != null) {
-      url += '?lat=$lat&lng=$lng';
-    }
+  static Future<Map<String, dynamic>> fetchHomeData({
+    double? lat,
+    double? lng,
+    bool liveWorksOnly = true,
+  }) async {
+    final queryParams = <String, String>{
+      if (liveWorksOnly) 'live_works_only': '1',
+      if (lat != null && lng != null) ...{
+        'lat': lat.toString(),
+        'lng': lng.toString(),
+      },
+    };
+    final url = queryParams.isEmpty
+        ? ApiConfig.home
+        : '${ApiConfig.home}?${Uri(queryParameters: queryParams).query}';
 
     final response = await ApiService.get(url, withAuth: true);
 
@@ -151,13 +171,35 @@ class LiveWorkService {
     };
   }
 
-  /// Fetch top-level categories.
-  static Future<List<CategoryModel>> fetchCategories() async {
-    final response = await ApiService.get(ApiConfig.categories, withAuth: true);
+  /// Fetch active categories for [type] (defaults to Live Work: type 1), with 5-minute memory cache.
+  static Future<List<CategoryModel>> fetchCategories({
+    int? type = CategoryModel.typeLiveWork,
+    bool forceRefresh = false,
+  }) async {
+    if (!forceRefresh) {
+      final cached = _categoriesCache[type];
+      final cachedAt = _categoriesCacheTimestamp[type];
+      if (cached != null &&
+          cachedAt != null &&
+          DateTime.now().difference(cachedAt) < _categoryCacheTtl) {
+        return List<CategoryModel>.from(cached);
+      }
+    }
+
+    final url = type != null ? '${ApiConfig.categories}?type=$type' : ApiConfig.categories;
+    final response = await ApiService.get(url, withAuth: true);
 
     if (response.success && response.data != null) {
       final List list = response.data is List ? response.data : [];
-      return list.map((item) => CategoryModel.fromJson(item as Map<String, dynamic>)).toList();
+      final categories = list
+          .map((item) => CategoryModel.fromJson(item as Map<String, dynamic>))
+          .toList();
+      final filtered = type != null
+          ? categories.where((c) => c.matchesType(type)).toList()
+          : categories;
+      _categoriesCache[type] = filtered;
+      _categoriesCacheTimestamp[type] = DateTime.now();
+      return List<CategoryModel>.from(filtered);
     }
     return [];
   }

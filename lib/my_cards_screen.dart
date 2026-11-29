@@ -210,13 +210,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
     );
     final tagInputController = TextEditingController();
 
-    int? selectedCategoryId;
-    if (cardToEdit?.category?.id != null) {
-      final match = _categories.where((c) => c.id == cardToEdit!.category!.id);
-      if (match.isNotEmpty) {
-        selectedCategoryId = match.first.id;
-      }
-    }
+    int? selectedCategoryId = cardToEdit?.category?.id;
 
     String selectedExpiry = _normalizeExpiryTime(cardToEdit?.expiresAt);
     String? selectedBudgetType = _normalizeBudgetType(cardToEdit?.priceType);
@@ -286,7 +280,11 @@ class MyCardsScreenState extends State<MyCardsScreen> {
             }
             try {
               final ImagePicker picker = ImagePicker();
-              final List<XFile> pickedList = await picker.pickMultiImage(imageQuality: 85);
+              final List<XFile> pickedList = await picker.pickMultiImage(
+                maxWidth: 1280,
+                maxHeight: 1280,
+                imageQuality: 82,
+              );
               if (pickedList.isNotEmpty) {
                 setModalState(() {
                   for (final file in pickedList) {
@@ -299,7 +297,12 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                   }
                 });
               } else {
-                final XFile? picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+                final XFile? picked = await picker.pickImage(
+                  source: ImageSource.gallery,
+                  maxWidth: 1280,
+                  maxHeight: 1280,
+                  imageQuality: 82,
+                );
                 if (picked != null) {
                   setModalState(() {
                     final isFirst = modalPhotos.isEmpty;
@@ -1931,7 +1934,9 @@ class _CategoryPickerFullScreenState extends State<_CategoryPickerFullScreen> {
   @override
   void initState() {
     super.initState();
-    _categories = List<CategoryModel>.from(widget.categories);
+    _categories = widget.categories
+        .where((c) => c.matchesType(CategoryModel.typeLiveWork))
+        .toList();
     if (_categories.isEmpty) {
       _loadCategories();
     }

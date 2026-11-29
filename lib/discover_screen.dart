@@ -167,14 +167,16 @@ class DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Future<void> _loadInitialData() async {
-    final fetchedCategories = await LiveWorkService.fetchCategories();
+    final results = await Future.wait([
+      LiveWorkService.fetchCategories(),
+      _fetchCards(),
+    ]);
     if (!mounted) return;
 
+    final fetchedCategories = results.first as List<CategoryModel>;
     setState(() {
       _categories = fetchedCategories;
     });
-
-    await _fetchCards();
   }
 
   Future<void> _fetchCards({bool isNextPage = false}) async {
@@ -818,6 +820,7 @@ class DiscoverScreenState extends State<DiscoverScreen> {
                         height: 90,
                         width: double.infinity,
                         fit: BoxFit.cover,
+                        cacheWidth: 600,
                         errorBuilder: (context, error, stackTrace) => Container(
                           height: 90,
                           color: AppTheme.subtleBackground(context),

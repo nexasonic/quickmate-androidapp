@@ -30,14 +30,14 @@ class MyLiveWorkService {
   }) async {
     final Map<String, dynamic> jsonBody = {
       'title': title,
-      if (categoryId != null) 'category_id': categoryId,
-      if (description != null) 'description': description,
-      if (price != null) 'price': price,
-      if (priceType != null) 'price_type': priceType,
-      if (location != null) 'location': location,
-      if (expiryTime != null) 'expiry_time': expiryTime,
+      'category_id': ?categoryId,
+      'description': ?description,
+      'price': ?price,
+      'price_type': ?priceType,
+      'location': ?location,
+      'expiry_time': ?expiryTime,
       if (tags != null && tags.isNotEmpty) 'tags': tags.join(','),
-      if (mainImageIdx != null) 'main_image_idx': mainImageIdx,
+      'main_image_idx': ?mainImageIdx,
     };
 
     if (images != null && images.isNotEmpty) {
@@ -77,15 +77,15 @@ class MyLiveWorkService {
   }) async {
     final Map<String, dynamic> jsonBody = {
       'title': title,
-      if (categoryId != null) 'category_id': categoryId,
-      if (description != null) 'description': description,
-      if (price != null) 'price': price,
-      if (priceType != null) 'price_type': priceType,
-      if (location != null) 'location': location,
-      if (expiryTime != null) 'expiry_time': expiryTime,
+      'category_id': ?categoryId,
+      'description': ?description,
+      'price': ?price,
+      'price_type': ?priceType,
+      'location': ?location,
+      'expiry_time': ?expiryTime,
       if (tags != null && tags.isNotEmpty) 'tags': tags.join(','),
-      if (mainImageIdx != null) 'main_image_idx': mainImageIdx,
-      if (mainImageId != null) 'main_image_id': mainImageId,
+      'main_image_idx': ?mainImageIdx,
+      'main_image_id': ?mainImageId,
       if (removeImageIds != null && removeImageIds.isNotEmpty) 'remove_image_ids': removeImageIds.join(','),
     };
 

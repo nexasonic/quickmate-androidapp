@@ -128,7 +128,9 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       final ImagePicker picker = ImagePicker();
       final XFile? pickedFile = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 90,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
       );
 
       if (pickedFile == null) return;
@@ -138,6 +140,9 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       try {
         final CroppedFile? croppedFile = await ImageCropper().cropImage(
           sourcePath: pickedFile.path,
+          maxWidth: isCover ? 1200 : 600,
+          maxHeight: isCover ? 400 : 600,
+          compressQuality: 85,
           aspectRatio: isCover
               ? const CropAspectRatio(ratioX: 3, ratioY: 1)
               : const CropAspectRatio(ratioX: 1, ratioY: 1),
@@ -1905,6 +1910,8 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
               final ImagePicker picker = ImagePicker();
               final XFile? picked = await picker.pickImage(
                 source: ImageSource.gallery,
+                maxWidth: 1400,
+                maxHeight: 1400,
                 imageQuality: 85,
               );
               if (picked == null) return;
@@ -1913,11 +1920,11 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
               final int bytes = await file.length();
               final double mb = bytes / (1024 * 1024);
 
-              if (bytes > 5 * 1024 * 1024) {
+              if (bytes > 3 * 1024 * 1024) {
                 if (!mounted) return;
                 AppDialogs.showToastModal(
                   context,
-                  message: context.trParams('photo_size_exceeds_5mb', {'size': mb.toStringAsFixed(1)}),
+                  message: 'ID photo (${mb.toStringAsFixed(1)} MB) must be 3 MB or less.',
                   icon: Icons.warning_amber_rounded,
                   iconColor: Colors.orange,
                   iconBgColor: const Color(0xFFFEF3C7),
@@ -2947,7 +2954,9 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       final ImagePicker picker = ImagePicker();
       final XFile? pickedFile = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 85,
+        maxWidth: 1280,
+        maxHeight: 1280,
+        imageQuality: 82,
       );
 
       if (pickedFile == null) return;
@@ -2956,11 +2965,11 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       final int fileSizeInBytes = await imageFile.length();
       final double fileSizeInMB = fileSizeInBytes / (1024 * 1024);
 
-      if (fileSizeInBytes > 1024 * 1024) {
+      if (fileSizeInBytes > 3 * 1024 * 1024) {
         if (!mounted) return;
         AppDialogs.showToastModal(
           context,
-          message: context.trParams('gallery_size_exceeds_1mb', {'size': fileSizeInMB.toStringAsFixed(2)}),
+          message: 'Image size (${fileSizeInMB.toStringAsFixed(2)} MB) exceeds 3 MB limit.',
           icon: Icons.error_outline_rounded,
           iconColor: Colors.redAccent,
           iconBgColor: const Color(0xFFFEE2E2),

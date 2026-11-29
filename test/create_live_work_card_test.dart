@@ -8,26 +8,29 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quickmate/core/app_theme.dart';
 import 'package:quickmate/core/storage_service.dart';
 import 'package:quickmate/my_cards_screen.dart';
+import 'package:quickmate/services/live_work_service.dart';
 
 class _MockHttpOverrides extends HttpOverrides {
   final List<Map<String, dynamic>> postedCards = [];
+  final List<Uri> categoryRequestUrls = [];
+  bool ignoreServerTypeFilter = false;
 
   @override
   HttpClient createHttpClient(SecurityContext? context) {
-    return _MockHttpClient(postedCards);
+    return _MockHttpClient(this);
   }
 }
 
 class _MockHttpClient implements HttpClient {
-  final List<Map<String, dynamic>> postedCards;
-  _MockHttpClient(this.postedCards);
+  final _MockHttpOverrides config;
+  _MockHttpClient(this.config);
 
   @override
   bool autoUncompress = true;
 
   @override
   Future<HttpClientRequest> openUrl(String method, Uri url) async {
-    return _MockHttpClientRequest(method, url, postedCards);
+    return _MockHttpClientRequest(method, url, config);
   }
 
   @override
@@ -47,11 +50,11 @@ class _MockHttpClientRequest implements HttpClientRequest {
   @override
   final String method;
   final Uri url;
-  final List<Map<String, dynamic>> postedCards;
+  final _MockHttpOverrides config;
   final List<int> _bodyBytes = [];
   final Completer<HttpClientResponse> _doneCompleter = Completer<HttpClientResponse>();
 
-  _MockHttpClientRequest(this.method, this.url, this.postedCards);
+  _MockHttpClientRequest(this.method, this.url, this.config);
 
   @override
   final HttpHeaders headers = _MockHttpHeaders();
@@ -95,21 +98,36 @@ class _MockHttpClientRequest implements HttpClientRequest {
     late final HttpClientResponse response;
     if (method == 'POST' && url.path.endsWith('/my-cards/live-work')) {
       final decoded = jsonDecode(utf8.decode(_bodyBytes)) as Map<String, dynamic>;
-      postedCards.add(decoded);
+      config.postedCards.add(decoded);
       response = _MockHttpClientResponse(
         201,
         jsonEncode({'success': true, 'message': 'Created', 'data': {'id': 99}}),
       );
     } else if (url.path.endsWith('/categories')) {
+      config.categoryRequestUrls.add(url);
+      final allCategories = [
+        {'id': 1, 'name': 'Driving', 'type': 1},
+        {'id': 2, 'name': 'Plumbing', 'type': 1},
+        {'id': 3, 'name': 'Electrical', 'type': 1},
+        {'id': 13, 'name': 'Others', 'type': 1},
+        {'id': 25, 'name': 'Legal Services', 'type': 2},
+        {'id': 26, 'name': 'Others', 'type': 2},
+        {'id': 38, 'name': 'Customer Support', 'type': 3},
+        {'id': 39, 'name': 'Others', 'type': 3},
+        {'id': 51, 'name': 'Virtual Assistant', 'type': 4},
+        {'id': 52, 'name': 'Others', 'type': 4},
+        {'id': 64, 'name': 'Manufacturing Unit', 'type': 5},
+        {'id': 65, 'name': 'Others', 'type': 5},
+      ];
+      final typeParam = url.queryParameters['type'];
+      final filtered = (typeParam != null && !config.ignoreServerTypeFilter)
+          ? allCategories.where((c) => c['type'].toString() == typeParam).toList()
+          : allCategories;
       response = _MockHttpClientResponse(
         200,
         jsonEncode({
           'success': true,
-          'data': [
-            {'id': 1, 'name': 'Driving', 'type': 'live-work'},
-            {'id': 2, 'name': 'Plumbing', 'type': 'live-work'},
-            {'id': 3, 'name': 'Electrical', 'type': 'live-work'},
-          ],
+          'data': filtered,
         }),
       );
     } else if (url.path.endsWith('/my-cards')) {
@@ -125,7 +143,16 @@ class _MockHttpClientRequest implements HttpClientRequest {
               'price': 350,
               'price_type': 'per_hour',
               'status': 1,
-              'category': {'id': 2, 'name': 'Plumbing', 'type': 'live-work'},
+              'category': {'id': 2, 'name': 'Plumbing', 'type': 1},
+            },
+            {
+              'id': 11,
+              'title': 'Legacy Cross-Type Card',
+              'description': 'IT task',
+              'price': 500,
+              'price_type': 'fixed',
+              'status': 1,
+              'category': {'id': 27, 'name': 'IT & Software', 'type': 3},
             },
           ],
         }),
@@ -210,6 +237,7 @@ void main() {
   late _MockHttpOverrides mockHttp;
 
   setUp(() async {
+    LiveWorkService.clearCategoryCache();
     mockHttp = _MockHttpOverrides();
     HttpOverrides.global = mockHttp;
     SharedPreferences.setMockInitialValues({'auth_token': 'mock-token'});
@@ -346,8 +374,8 @@ void main() {
     await tester.pumpWidget(buildTestApp());
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Edit'));
-    await tester.tap(find.text('Edit'));
+    await tester.ensureVisible(find.text('Edit').first);
+    await tester.tap(find.text('Edit').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Edit Card'), findsOneWidget);
@@ -355,5 +383,34 @@ void main() {
     expect(find.text('Plumbing'), findsWidgets);
     expect(find.text('Per Hour'), findsOneWidget);
     expect(find.textContaining('PRICE / AMOUNT (INR)', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('Category picker requests type=1 and shows Others only once even if server ignores filter', (tester) async {
+    mockHttp.ignoreServerTypeFilter = true;
+    await tester.binding.setSurfaceSize(const Size(412, 915));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(buildTestApp());
+    await tester.pumpAndSettle();
+
+    // Requested /categories?type=1
+    expect(mockHttp.categoryRequestUrls, isNotEmpty);
+    expect(mockHttp.categoryRequestUrls.last.queryParameters['type'], equals('1'));
+
+    // Edit legacy card whose saved category was type 3 -> preserves name, picker still shows only Live Work
+    await tester.ensureVisible(find.text('Edit').last);
+    await tester.tap(find.text('Edit').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('IT & Software'), findsWidgets);
+    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('IT & Software')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Select category'), findsOneWidget);
+    expect(find.text('Others'), findsOneWidget);
+    expect(find.text('Legal Services'), findsNothing);
+    expect(find.text('Customer Support'), findsNothing);
+    expect(find.text('Virtual Assistant'), findsNothing);
+    expect(find.text('Manufacturing Unit'), findsNothing);
   });
 }

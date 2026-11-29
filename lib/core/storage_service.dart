@@ -11,8 +11,11 @@ class StorageService {
   // Push Notifications & Privacy Keys
   static const String _notifJobAlertsKey = 'notif_job_alerts';
   static const String _notifMessagesKey = 'notif_messages';
+  static const String _notifSoundKey = 'notif_sound';
+  static const String _notifVibrateKey = 'notif_vibrate';
   static const String _notifPromotionsKey = 'notif_promotions';
   static const String _privacyShowLocationKey = 'privacy_show_location';
+  static const String _notifiedChatFingerprintsKey = 'notified_chat_fingerprints';
 
   static SharedPreferences? _prefs;
 
@@ -57,6 +60,56 @@ class StorageService {
 
   static bool getNotifMessages() {
     return _prefs?.getBool(_notifMessagesKey) ?? true;
+  }
+
+  static Future<bool> saveNotifSound(bool value) async {
+    await init();
+    return await _prefs!.setBool(_notifSoundKey, value);
+  }
+
+  static bool getNotifSound() {
+    return _prefs?.getBool(_notifSoundKey) ?? true;
+  }
+
+  static Future<bool> saveNotifVibrate(bool value) async {
+    await init();
+    return await _prefs!.setBool(_notifVibrateKey, value);
+  }
+
+  static bool getNotifVibrate() {
+    return _prefs?.getBool(_notifVibrateKey) ?? true;
+  }
+
+  static Map<int, String> getNotifiedChatFingerprints() {
+    final raw = _prefs?.getString(_notifiedChatFingerprintsKey);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final result = <int, String>{};
+      decoded.forEach((key, value) {
+        final convoId = int.tryParse(key);
+        if (convoId != null && value != null) {
+          result[convoId] = value.toString();
+        }
+      });
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Future<bool> saveNotifiedChatFingerprints(Map<int, String> map) async {
+    await init();
+    final encoded = <String, String>{};
+    map.forEach((key, value) {
+      encoded[key.toString()] = value;
+    });
+    return await _prefs!.setString(_notifiedChatFingerprintsKey, jsonEncode(encoded));
+  }
+
+  static Future<bool> clearNotifiedChatFingerprints() async {
+    await init();
+    return await _prefs!.remove(_notifiedChatFingerprintsKey);
   }
 
   static Future<bool> saveNotifPromotions(bool value) async {

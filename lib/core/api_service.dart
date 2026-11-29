@@ -51,6 +51,19 @@ class ApiResponse {
 }
 
 class ApiService {
+  static http.Client? _client;
+  static HttpOverrides? _lastOverrides;
+
+  static http.Client _getClient() {
+    final currentOverrides = HttpOverrides.current;
+    if (_client == null || !identical(_lastOverrides, currentOverrides)) {
+      _client?.close();
+      _client = http.Client();
+      _lastOverrides = currentOverrides;
+    }
+    return _client!;
+  }
+
   static Map<String, String> _getHeaders({bool withAuth = true}) {
     final headers = <String, String>{
       'Content-Type': 'application/json',
@@ -86,11 +99,11 @@ class ApiService {
     }
   }
 
-  static Future<ApiResponse> get(String url, {bool withAuth = true}) async {
+  static Future<ApiResponse> _send(
+    Future<http.Response> Function(http.Client client) requestFn,
+  ) async {
     try {
-      final response = await http
-          .get(Uri.parse(url), headers: _getHeaders(withAuth: withAuth))
-          .timeout(const Duration(seconds: 15));
+      final response = await requestFn(_getClient()).timeout(const Duration(seconds: 15));
       return _handleResponse(response);
     } catch (e) {
       return ApiResponse(
@@ -101,76 +114,46 @@ class ApiService {
     }
   }
 
-  static Future<ApiResponse> post(String url, {Map<String, dynamic>? body, bool withAuth = true}) async {
-    try {
-      final response = await http
-          .post(
-            Uri.parse(url),
-            headers: _getHeaders(withAuth: withAuth),
-            body: body != null ? jsonEncode(body) : null,
-          )
-          .timeout(const Duration(seconds: 15));
-      return _handleResponse(response);
-    } catch (e) {
-      return ApiResponse(
-        success: false,
-        message: AppLanguage.trCode('network_error_connect'),
-        statusCode: 500,
-      );
-    }
+  static Future<ApiResponse> get(String url, {bool withAuth = true}) {
+    return _send(
+      (client) => client.get(Uri.parse(url), headers: _getHeaders(withAuth: withAuth)),
+    );
   }
 
-  static Future<ApiResponse> put(String url, {Map<String, dynamic>? body, bool withAuth = true}) async {
-    try {
-      final response = await http
-          .put(
-            Uri.parse(url),
-            headers: _getHeaders(withAuth: withAuth),
-            body: body != null ? jsonEncode(body) : null,
-          )
-          .timeout(const Duration(seconds: 15));
-      return _handleResponse(response);
-    } catch (e) {
-      return ApiResponse(
-        success: false,
-        message: AppLanguage.trCode('network_error_connect'),
-        statusCode: 500,
-      );
-    }
+  static Future<ApiResponse> post(String url, {Map<String, dynamic>? body, bool withAuth = true}) {
+    return _send(
+      (client) => client.post(
+        Uri.parse(url),
+        headers: _getHeaders(withAuth: withAuth),
+        body: body != null ? jsonEncode(body) : null,
+      ),
+    );
   }
 
-  static Future<ApiResponse> patch(String url, {Map<String, dynamic>? body, bool withAuth = true}) async {
-    try {
-      final response = await http
-          .patch(
-            Uri.parse(url),
-            headers: _getHeaders(withAuth: withAuth),
-            body: body != null ? jsonEncode(body) : null,
-          )
-          .timeout(const Duration(seconds: 15));
-      return _handleResponse(response);
-    } catch (e) {
-      return ApiResponse(
-        success: false,
-        message: AppLanguage.trCode('network_error_connect'),
-        statusCode: 500,
-      );
-    }
+  static Future<ApiResponse> put(String url, {Map<String, dynamic>? body, bool withAuth = true}) {
+    return _send(
+      (client) => client.put(
+        Uri.parse(url),
+        headers: _getHeaders(withAuth: withAuth),
+        body: body != null ? jsonEncode(body) : null,
+      ),
+    );
   }
 
-  static Future<ApiResponse> delete(String url, {bool withAuth = true}) async {
-    try {
-      final response = await http
-          .delete(Uri.parse(url), headers: _getHeaders(withAuth: withAuth))
-          .timeout(const Duration(seconds: 15));
-      return _handleResponse(response);
-    } catch (e) {
-      return ApiResponse(
-        success: false,
-        message: AppLanguage.trCode('network_error_connect'),
-        statusCode: 500,
-      );
-    }
+  static Future<ApiResponse> patch(String url, {Map<String, dynamic>? body, bool withAuth = true}) {
+    return _send(
+      (client) => client.patch(
+        Uri.parse(url),
+        headers: _getHeaders(withAuth: withAuth),
+        body: body != null ? jsonEncode(body) : null,
+      ),
+    );
+  }
+
+  static Future<ApiResponse> delete(String url, {bool withAuth = true}) {
+    return _send(
+      (client) => client.delete(Uri.parse(url), headers: _getHeaders(withAuth: withAuth)),
+    );
   }
 
   static Future<ApiResponse> multipartPost(

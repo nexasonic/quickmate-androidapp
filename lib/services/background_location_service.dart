@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 import '../core/api_config.dart';
+import 'chat_notification_service.dart';
 
 const String fetchBackgroundLocationTaskKey = "com.quickmate.fetchBackgroundLocation";
 
@@ -13,19 +14,30 @@ const String fetchBackgroundLocationTaskKey = "com.quickmate.fetchBackgroundLoca
 void backgroundLocationCallbackDispatcher() {
   Workmanager().executeTask((taskName, inputData) async {
     if (taskName == fetchBackgroundLocationTaskKey) {
+      SharedPreferences? prefs;
+      try {
+        prefs = await SharedPreferences.getInstance();
+      } catch (e) {
+        debugPrint('[WorkManager] Failed to load SharedPreferences: $e');
+      }
+
+      if (prefs != null) {
+        await ChatNotificationService.checkAndNotifyFromBackground(prefs);
+      }
+
       try {
         // 1. Check if GPS service is enabled
         bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
         if (!serviceEnabled) {
           debugPrint('[WorkManager] Location services disabled on device');
-          return Future.value(true);
+          return true;
         }
 
         // 2. Check location permissions
         LocationPermission permission = await Geolocator.checkPermission();
         if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
           debugPrint('[WorkManager] Location permission denied for background execution');
-          return Future.value(true);
+          return true;
         }
 
         // 3. Fetch device GPS position
@@ -43,13 +55,13 @@ void backgroundLocationCallbackDispatcher() {
 
         if (pos == null) {
           debugPrint('[WorkManager] Could not acquire GPS position');
-          return Future.value(true);
+          return true;
         }
 
         final lat = double.parse(pos.latitude.toStringAsFixed(7));
         final lng = double.parse(pos.longitude.toStringAsFixed(7));
 
-        final prefs = await SharedPreferences.getInstance();
+        prefs ??= await SharedPreferences.getInstance();
 
         // 4. Update cached guest location in SharedPreferences
         await prefs.setDouble('guest_latitude', lat);
@@ -114,7 +126,7 @@ void backgroundLocationCallbackDispatcher() {
         debugPrint('[WorkManager] Background location execution error: $e');
       }
     }
-    return Future.value(true);
+    return true;
   });
 }
 
@@ -139,12 +151,6 @@ class BackgroundLocationManager {
   static Future<void> startPeriodicLocationTask() async {
     try {
       await initialize();
-
-      // Check permission
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
 
       await Workmanager().registerPeriodicTask(
         "quickmate_background_location_task",

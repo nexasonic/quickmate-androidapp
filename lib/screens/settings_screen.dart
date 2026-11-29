@@ -5,6 +5,7 @@ import '../core/app_theme.dart';
 import '../core/storage_service.dart';
 import '../services/auth_service.dart';
 import '../services/profile_service.dart';
+import 'blocked_users_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -18,6 +19,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late String _selectedLanguageCode;
   late bool _notifJobAlerts;
   late bool _notifMessages;
+  late bool _notifSound;
+  late bool _notifVibrate;
   late bool _notifPromotions;
   late bool _privacyShowLocation;
 
@@ -35,6 +38,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _selectedLanguageCode = appLocaleNotifier.value.languageCode;
     _notifJobAlerts = StorageService.getNotifJobAlerts();
     _notifMessages = StorageService.getNotifMessages();
+    _notifSound = StorageService.getNotifSound();
+    _notifVibrate = StorageService.getNotifVibrate();
     _notifPromotions = StorageService.getNotifPromotions();
     _privacyShowLocation = StorageService.getPrivacyShowLocation();
   }
@@ -193,6 +198,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 Divider(height: 1, indent: 56, color: AppTheme.divider(context)),
                 SwitchListTile(
+                  secondary: Icon(
+                    _notifSound ? Icons.volume_up_outlined : Icons.volume_off_outlined,
+                    color: primaryDark,
+                  ),
+                  title: Text(context.tr('notif_sound'), style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context))),
+                  subtitle: Text(context.tr('notif_sound_desc'), style: TextStyle(color: AppTheme.textSecondary(context))),
+                  value: _notifSound,
+                  activeTrackColor: primaryDark,
+                  onChanged: (val) async {
+                    setState(() {
+                      _notifSound = val;
+                    });
+                    await StorageService.saveNotifSound(val);
+                    if (AuthService.isLoggedIn()) {
+                      await ProfileService.updateProfile(notifSound: val);
+                    }
+                  },
+                ),
+                Divider(height: 1, indent: 56, color: AppTheme.divider(context)),
+                SwitchListTile(
+                  secondary: Icon(Icons.vibration_rounded, color: primaryDark),
+                  title: Text(context.tr('notif_vibrate'), style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context))),
+                  subtitle: Text(context.tr('notif_vibrate_desc'), style: TextStyle(color: AppTheme.textSecondary(context))),
+                  value: _notifVibrate,
+                  activeTrackColor: primaryDark,
+                  onChanged: (val) async {
+                    setState(() {
+                      _notifVibrate = val;
+                    });
+                    await StorageService.saveNotifVibrate(val);
+                    if (AuthService.isLoggedIn()) {
+                      await ProfileService.updateProfile(notifVibrate: val);
+                    }
+                  },
+                ),
+                Divider(height: 1, indent: 56, color: AppTheme.divider(context)),
+                SwitchListTile(
                   secondary: Icon(Icons.campaign_outlined, color: primaryDark),
                   title: Text(context.tr('promotions_offers'), style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context))),
                   subtitle: Text(context.tr('promotions_desc'), style: TextStyle(color: AppTheme.textSecondary(context))),
@@ -237,6 +279,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         iconColor: const Color(0xFFF59E0B),
                       );
                     }
+                  },
+                ),
+                Divider(height: 1, indent: 56, color: AppTheme.divider(context)),
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.isDark(context)
+                          ? primaryDark.withValues(alpha: 0.2)
+                          : primaryDark.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.block_rounded, color: primaryDark, size: 20),
+                  ),
+                  title: Text(
+                    context.tr('blocked_users'),
+                    style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context)),
+                  ),
+                  subtitle: Text(
+                    context.tr('blocked_users_desc'),
+                    style: TextStyle(color: AppTheme.textSecondary(context)),
+                  ),
+                  trailing: Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary(context)),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const BlockedUsersScreen()),
+                    );
                   },
                 ),
               ]),
@@ -351,7 +421,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
         border: Border.all(color: AppTheme.border(context)),
       ),
-      child: Column(children: children),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: children),
+      ),
     );
   }
 }

@@ -20,6 +20,8 @@ class UserModel {
   final bool showLocation;
   final bool notifJobAlerts;
   final bool notifMessages;
+  final bool notifSound;
+  final bool notifVibrate;
   final bool notifBookings;
   final bool notifPromotions;
   final int prefTheme;
@@ -43,6 +45,8 @@ class UserModel {
     this.showLocation = true,
     this.notifJobAlerts = true,
     this.notifMessages = true,
+    this.notifSound = true,
+    this.notifVibrate = true,
     this.notifBookings = true,
     this.notifPromotions = false,
     this.prefTheme = 1,
@@ -130,6 +134,8 @@ class UserModel {
       showLocation: parsedShowLoc,
       notifJobAlerts: parseBoolFlag(profile['notif_job_alerts'] ?? json['notif_job_alerts'] ?? userMap['notif_job_alerts'], true),
       notifMessages: parseBoolFlag(profile['notif_messages'] ?? json['notif_messages'] ?? userMap['notif_messages'], true),
+      notifSound: parseBoolFlag(profile['notif_sound'] ?? json['notif_sound'] ?? userMap['notif_sound'], true),
+      notifVibrate: parseBoolFlag(profile['notif_vibrate'] ?? json['notif_vibrate'] ?? userMap['notif_vibrate'], true),
       notifBookings: parseBoolFlag(profile['notif_bookings'] ?? json['notif_bookings'] ?? userMap['notif_bookings'], true),
       notifPromotions: parseBoolFlag(profile['notif_promotions'] ?? json['notif_promotions'] ?? userMap['notif_promotions'], false),
       prefTheme: parsedTheme,
@@ -155,6 +161,8 @@ class UserModel {
       'show_location': showLocation,
       'notif_job_alerts': notifJobAlerts,
       'notif_messages': notifMessages,
+      'notif_sound': notifSound,
+      'notif_vibrate': notifVibrate,
       'notif_bookings': notifBookings,
       'notif_promotions': notifPromotions,
       'pref_theme': prefTheme,

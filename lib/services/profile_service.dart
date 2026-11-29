@@ -25,6 +25,12 @@ class ProfileService {
     if (profile.containsKey('notif_messages') || userMap.containsKey('notif_messages')) {
       await StorageService.saveNotifMessages(userModel.notifMessages);
     }
+    if (dataMap.containsKey('notif_sound') || profile.containsKey('notif_sound') || userMap.containsKey('notif_sound')) {
+      await StorageService.saveNotifSound(userModel.notifSound);
+    }
+    if (dataMap.containsKey('notif_vibrate') || profile.containsKey('notif_vibrate') || userMap.containsKey('notif_vibrate')) {
+      await StorageService.saveNotifVibrate(userModel.notifVibrate);
+    }
     if (profile.containsKey('notif_promotions') || userMap.containsKey('notif_promotions')) {
       await StorageService.saveNotifPromotions(userModel.notifPromotions);
     }
@@ -87,6 +93,8 @@ class ProfileService {
     bool? showLocation,
     bool? notifJobAlerts,
     bool? notifMessages,
+    bool? notifSound,
+    bool? notifVibrate,
     bool? notifBookings,
     bool? notifPromotions,
     int? prefTheme,
@@ -111,6 +119,8 @@ class ProfileService {
     if (showLocation != null) body['show_location'] = showLocation;
     if (notifJobAlerts != null) body['notif_job_alerts'] = notifJobAlerts;
     if (notifMessages != null) body['notif_messages'] = notifMessages;
+    if (notifSound != null) body['notif_sound'] = notifSound;
+    if (notifVibrate != null) body['notif_vibrate'] = notifVibrate;
     if (notifBookings != null) body['notif_bookings'] = notifBookings;
     if (notifPromotions != null) body['notif_promotions'] = notifPromotions;
     if (prefTheme != null) body['pref_theme'] = prefTheme;

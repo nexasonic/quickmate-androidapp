@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import '../core/api_config.dart';
 import '../core/api_service.dart';
+import '../core/app_dialogs.dart';
 import '../core/app_language.dart';
 import '../core/storage_service.dart';
 import 'auth_service.dart';
@@ -48,6 +51,25 @@ class PresenceService with WidgetsBindingObserver {
   static Timer? _pingTimer;
   static bool _isObserverRegistered = false;
   static bool _isSyncing = false;
+  static Future<bool>? _gpsEnsureInFlight;
+  static Future<LocationPermission>? _permissionRequestInFlight;
+  static bool _hasPromptedGpsFallbackThisSession = false;
+  static bool _hasPromptedPermissionThisSession = false;
+
+  @visibleForTesting
+  static Future<bool> Function()? isLocationServiceEnabledOverride;
+  @visibleForTesting
+  static Future<LocationPermission> Function()? checkPermissionOverride;
+  @visibleForTesting
+  static Future<LocationPermission> Function()? requestPermissionOverride;
+  @visibleForTesting
+  static Future<Position> Function(LocationSettings? settings)? getCurrentPositionOverride;
+  @visibleForTesting
+  static Future<bool> Function()? openLocationSettingsOverride;
+  @visibleForTesting
+  static Future<bool> Function()? openAppSettingsOverride;
+  @visibleForTesting
+  static TargetPlatform? targetPlatformOverride;
 
   // Live device coordinates and geocoded place name
   static double currentLatitude = 9.8920;
@@ -66,18 +88,209 @@ class PresenceService with WidgetsBindingObserver {
     ),
   );
 
+  static TargetPlatform get _effectivePlatform =>
+      targetPlatformOverride ?? defaultTargetPlatform;
+
+  static Future<bool> _isLocationServiceEnabled() {
+    if (isLocationServiceEnabledOverride != null) {
+      return isLocationServiceEnabledOverride!();
+    }
+    return Geolocator.isLocationServiceEnabled();
+  }
+
+  static Future<LocationPermission> _checkLocationPermission() {
+    if (checkPermissionOverride != null) {
+      return checkPermissionOverride!();
+    }
+    return Geolocator.checkPermission();
+  }
+
+  static Future<LocationPermission> _requestLocationPermissionSerialized() async {
+    if (_permissionRequestInFlight != null) {
+      return _permissionRequestInFlight!;
+    }
+    final future = requestPermissionOverride != null
+        ? requestPermissionOverride!()
+        : Geolocator.requestPermission();
+    _permissionRequestInFlight = future;
+    try {
+      return await future;
+    } finally {
+      _permissionRequestInFlight = null;
+    }
+  }
+
+  static Future<Position> _getCurrentPosition(LocationSettings settings) {
+    if (getCurrentPositionOverride != null) {
+      return getCurrentPositionOverride!(settings);
+    }
+    return Geolocator.getCurrentPosition(locationSettings: settings);
+  }
+
+  static Future<bool> _openLocationSettings() {
+    if (openLocationSettingsOverride != null) {
+      return openLocationSettingsOverride!();
+    }
+    return Geolocator.openLocationSettings();
+  }
+
+  static Future<bool> _openAppSettings() {
+    if (openAppSettingsOverride != null) {
+      return openAppSettingsOverride!();
+    }
+    return Geolocator.openAppSettings();
+  }
+
+  @visibleForTesting
+  static void resetTestState() {
+    stopPeriodicPing();
+    _gpsEnsureInFlight = null;
+    _permissionRequestInFlight = null;
+    _hasPromptedGpsFallbackThisSession = false;
+    _hasPromptedPermissionThisSession = false;
+    isLocationServiceEnabledOverride = null;
+    checkPermissionOverride = null;
+    requestPermissionOverride = null;
+    getCurrentPositionOverride = null;
+    openLocationSettingsOverride = null;
+    openAppSettingsOverride = null;
+    targetPlatformOverride = null;
+  }
+
+  /// Checks location permission and mobile GPS state on app open/resume.
+  /// If GPS is off on Android, invokes Play Services location resolution dialog first
+  /// (one-tap Turn On), falling back to a QuickMate prompt that opens device Location Settings.
+  static Future<bool> ensureDeviceGpsEnabled({
+    BuildContext? context,
+    bool forcePrompt = false,
+  }) async {
+    if (_gpsEnsureInFlight != null) {
+      return _gpsEnsureInFlight!;
+    }
+    final future = _ensureDeviceGpsEnabledInternal(
+      context: context,
+      forcePrompt: forcePrompt,
+    );
+    _gpsEnsureInFlight = future;
+    try {
+      return await future;
+    } finally {
+      _gpsEnsureInFlight = null;
+    }
+  }
+
+  static Future<bool> _ensureDeviceGpsEnabledInternal({
+    BuildContext? context,
+    bool forcePrompt = false,
+  }) async {
+    try {
+      LocationPermission permission = await _checkLocationPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await _requestLocationPermissionSerialized();
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        if (context != null &&
+            context.mounted &&
+            (forcePrompt || !_hasPromptedPermissionThisSession)) {
+          _hasPromptedPermissionThisSession = true;
+          await AppDialogs.showPermissionActionModal(
+            context,
+            title: context.tr('location_permission_title'),
+            message: context.tr('location_permission_desc'),
+            actionLabel: context.tr('open_settings'),
+            cancelLabel: context.tr('later'),
+            icon: Icons.location_disabled_rounded,
+            iconColor: Colors.orange,
+            onAction: () async {
+              await _openAppSettings();
+            },
+          );
+        }
+        return false;
+      }
+
+      if (permission == LocationPermission.denied) {
+        return false;
+      }
+
+      _hasPromptedPermissionThisSession = false;
+
+      bool serviceEnabled = await _isLocationServiceEnabled();
+      if (serviceEnabled) {
+        _hasPromptedGpsFallbackThisSession = false;
+        return true;
+      }
+
+      // On Android, calling getCurrentPosition triggers Google Play Services' native
+      // one-tap "Turn on device location" dialog when GPS is off.
+      if (!kIsWeb && _effectivePlatform == TargetPlatform.android) {
+        try {
+          final pos = await _getCurrentPosition(
+            AndroidSettings(
+              accuracy: LocationAccuracy.high,
+              timeLimit: const Duration(seconds: 25),
+            ),
+          );
+          _hasPromptedGpsFallbackThisSession = false;
+          await _applyResolvedGpsPosition(pos);
+          return true;
+        } catch (e) {
+          debugPrint('[PresenceService] Android GPS resolution skipped/declined: $e');
+        }
+
+        serviceEnabled = await _isLocationServiceEnabled();
+        if (serviceEnabled) {
+          _hasPromptedGpsFallbackThisSession = false;
+          return true;
+        }
+      }
+
+      if (context != null &&
+          context.mounted &&
+          (forcePrompt || !_hasPromptedGpsFallbackThisSession)) {
+        _hasPromptedGpsFallbackThisSession = true;
+        await AppDialogs.showPermissionActionModal(
+          context,
+          title: context.tr('gps_off_title'),
+          message: context.tr('gps_off_desc'),
+          actionLabel: context.tr('turn_on_gps'),
+          cancelLabel: context.tr('later'),
+          icon: Icons.gps_off_rounded,
+          iconColor: const Color(0xFFF59E0B),
+          onAction: () async {
+            await _openLocationSettings();
+          },
+        );
+      }
+
+      return false;
+    } on MissingPluginException {
+      return false;
+    } on UnimplementedError {
+      return false;
+    } catch (e) {
+      debugPrint('[PresenceService] ensureDeviceGpsEnabled error: $e');
+      return false;
+    }
+  }
+
+  static Future<void> _applyResolvedGpsPosition(Position pos) async {
+    await pingServer(pos.latitude, pos.longitude);
+  }
+
   /// Fetch live GPS position directly from physical device or Android Emulator location sensor
   static Future<Position?> _fetchDeviceGpsPosition() async {
     try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      bool serviceEnabled = await _isLocationServiceEnabled();
       if (!serviceEnabled) {
         debugPrint('[PresenceService] Location service disabled on device');
         return null;
       }
 
-      LocationPermission permission = await Geolocator.checkPermission();
+      LocationPermission permission = await _checkLocationPermission();
       if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
+        permission = await _requestLocationPermissionSerialized();
         if (permission == LocationPermission.denied) {
           debugPrint('[PresenceService] Location permission denied by user');
           return null;
@@ -89,8 +302,8 @@ class PresenceService with WidgetsBindingObserver {
         return null;
       }
 
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
+      final pos = await _getCurrentPosition(
+        const LocationSettings(
           accuracy: LocationAccuracy.high,
           timeLimit: Duration(seconds: 8),
         ),
@@ -122,11 +335,14 @@ class PresenceService with WidgetsBindingObserver {
     // Send immediate ping first upon starting
     pingServer();
 
-    // Schedule every 30 seconds so user location is continuously updated
-    _pingTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+    // Schedule every 45 seconds in foreground to align with server presence throttle
+    _pingTimer = Timer.periodic(const Duration(seconds: 45), (_) {
       pingServer();
     });
   }
+
+  /// Immediately restores last cached coordinates into memory without waiting for GPS.
+  static void restoreCachedLocation() => _restoreCachedGuestLocation();
 
   static void _restoreCachedGuestLocation() {
     final cached = StorageService.getGuestLocation();
@@ -154,10 +370,10 @@ class PresenceService with WidgetsBindingObserver {
       if (_pingTimer == null || !_pingTimer!.isActive) {
         startPeriodicPing();
       }
-    } else if (state == AppLifecycleState.detached) {
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      // Stop foreground 45s loop when backgrounded; Workmanager handles periodic background sync.
       stopPeriodicPing();
     }
-    // When paused or inactive (app minimized), the 30-second timer remains running in memory.
   }
 
   /// Update current location coordinates with high accuracy (up to 7 decimal places) and sync

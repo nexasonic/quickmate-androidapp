@@ -28,7 +28,10 @@ class ApiConfig {
   static const String liveWorks = '$baseUrl/cards/live-works';
   static String liveWorkDetail(int id) => '$baseUrl/cards/live-work/$id';
   static String cardDetail(String type, int id) {
-    final formattedType = type.replaceAll('_', '-');
+    final trimmed = type.trim().toLowerCase();
+    final formattedType = (trimmed.isEmpty || trimmed == 'multi')
+        ? 'live-work'
+        : trimmed.replaceAll('_', '-');
     return '$baseUrl/cards/$formattedType/$id';
   }
   static String addUserReview(int userId) => '$baseUrl/users/$userId/reviews';
@@ -57,6 +60,10 @@ class ApiConfig {
   static const String conversations = '$baseUrl/chat/conversations';
   static String conversationMessages(int id) => '$baseUrl/chat/conversations/$id/messages';
   static String sendMessage(int id) => '$baseUrl/chat/conversations/$id/messages';
+  static String blockChat(int id) => '$baseUrl/chat/conversations/$id/block';
+  static String unblockChat(int id) => '$baseUrl/chat/conversations/$id/unblock';
+  static String deleteChat(int id) => '$baseUrl/chat/conversations/$id';
+  static const String blockedUsers = '$baseUrl/chat/blocked-users';
   static const String unreadChatCount = '$baseUrl/chat/unread-count';
 
   // Helper to normalize image URLs for Local Server & Production

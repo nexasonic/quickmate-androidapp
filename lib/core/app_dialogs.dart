@@ -248,4 +248,98 @@ class AppDialogs {
       },
     );
   }
+
+  /// Show a modal dialog prompting the user to enable a system setting or permission.
+  static Future<void> showPermissionActionModal(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required String actionLabel,
+    required String cancelLabel,
+    IconData icon = Icons.location_on_rounded,
+    Color iconColor = const Color(0xFF094943),
+    required Future<void> Function() onAction,
+  }) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final titleColor = AppTheme.textPrimary(dialogContext);
+        final msgColor = AppTheme.textSecondary(dialogContext);
+
+        return AlertDialog(
+          backgroundColor: AppTheme.surface(dialogContext),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: AppTheme.border(dialogContext)),
+          ),
+          contentPadding: const EdgeInsets.all(24),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: iconColor, size: 40),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: titleColor,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                style: TextStyle(fontSize: 14, color: msgColor, height: 1.35),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                        side: BorderSide(color: AppTheme.border(dialogContext)),
+                      ),
+                      onPressed: () => Navigator.pop(dialogContext),
+                      child: Text(
+                        cancelLabel,
+                        style: TextStyle(color: AppTheme.textSecondary(dialogContext)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primary(dialogContext),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                        elevation: 0,
+                      ),
+                      onPressed: () async {
+                        Navigator.pop(dialogContext);
+                        await onAction();
+                      },
+                      child: Text(
+                        actionLabel,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }

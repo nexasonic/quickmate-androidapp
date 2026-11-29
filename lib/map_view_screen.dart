@@ -9,6 +9,7 @@ import 'core/api_service.dart';
 import 'core/app_language.dart';
 import 'core/app_theme.dart';
 import 'models/live_work_card_model.dart';
+import 'models/user_model.dart';
 import 'my_cards_screen.dart';
 import 'services/auth_service.dart';
 import 'services/presence_service.dart';
@@ -27,6 +28,7 @@ class MapPinModel {
   final String userName;
   final String? userAvatar;
   final bool showLocation;
+  final bool isCurrentUser;
 
   MapPinModel({
     required this.id,
@@ -42,7 +44,49 @@ class MapPinModel {
     required this.userName,
     this.userAvatar,
     this.showLocation = true,
+    this.isCurrentUser = false,
   });
+
+  /// Expands `/map/cards` pin entries (including nested `cards[]`) into individual [MapPinModel]s.
+  static List<MapPinModel> parsePinsList(List<dynamic> rawPins) {
+    final Map<String, MapPinModel> deduped = {};
+
+    for (final rawItem in rawPins) {
+      if (rawItem is! Map<String, dynamic>) continue;
+      final nestedCards = rawItem['cards'];
+
+      if (nestedCards is List && nestedCards.isNotEmpty) {
+        for (final cardItem in nestedCards) {
+          if (cardItem is! Map<String, dynamic>) continue;
+          final merged = <String, dynamic>{
+            ...cardItem,
+            if (cardItem['user'] == null && rawItem['user'] != null) 'user': rawItem['user'],
+            if (cardItem['show_location'] == null && rawItem.containsKey('show_location'))
+              'show_location': rawItem['show_location'],
+            if (cardItem['is_current_user'] == null && rawItem.containsKey('is_current_user'))
+              'is_current_user': rawItem['is_current_user'],
+            if (cardItem['latitude'] == null && rawItem['latitude'] != null)
+              'latitude': rawItem['latitude'],
+            if (cardItem['longitude'] == null && rawItem['longitude'] != null)
+              'longitude': rawItem['longitude'],
+            if (cardItem['distance_km'] == null && rawItem['distance_km'] != null)
+              'distance_km': rawItem['distance_km'],
+            if (!cardItem.containsKey('thumbnail_url') && rawItem['thumbnail_url'] != null)
+              'thumbnail_url': rawItem['thumbnail_url'],
+            if (cardItem['location'] == null && rawItem['location'] != null)
+              'location': rawItem['location'],
+          };
+          final pin = MapPinModel.fromJson(merged);
+          deduped['${pin.type}_${pin.id}'] = pin;
+        }
+      } else {
+        final pin = MapPinModel.fromJson(rawItem);
+        deduped['${pin.type}_${pin.id}'] = pin;
+      }
+    }
+
+    return deduped.values.toList();
+  }
 
   factory MapPinModel.fromJson(Map<String, dynamic> json) {
     final userMap = json['user'] as Map<String, dynamic>? ?? {};
@@ -71,8 +115,10 @@ class MapPinModel {
 
     final double userLat = PresenceService.currentLatitude;
     final double userLng = PresenceService.currentLongitude;
-    final double dist = json['distance_km'] != null && (json['distance_km'] as num).toDouble() > 0
-        ? (json['distance_km'] as num).toDouble()
+    final rawDist = json['distance_km'];
+    final double? parsedDist = rawDist is num ? rawDist.toDouble() : double.tryParse(rawDist?.toString() ?? '');
+    final double dist = (parsedDist != null && parsedDist > 0)
+        ? parsedDist
         : (calculateDistanceKm(lat1: userLat, lon1: userLng, lat2: lat, lon2: lng) ?? 0.0);
 
     final userName = userMap['name']?.toString() ?? AppLanguage.trCode('user_fallback');
@@ -86,7 +132,8 @@ class MapPinModel {
         json['category']?['name']?.toString();
 
     String finalTitle = (rawTitle != null && rawTitle.isNotEmpty) ? rawTitle : AppLanguage.trCode('live_work_card');
-    if (finalTitle.trim().toLowerCase() == userName.trim().toLowerCase()) {
+    if (finalTitle.trim().toLowerCase() == userName.trim().toLowerCase() ||
+        finalTitle.trim().toUpperCase() == 'YOU') {
       final categoryName = json['category_name']?.toString() ?? json['category']?['name']?.toString();
       if (categoryName != null && categoryName.isNotEmpty) {
         finalTitle = categoryName;
@@ -103,10 +150,13 @@ class MapPinModel {
         userMap['show_location'] != false &&
         userMap['privacy_show_location'] != false);
 
+    final rawType = json['type']?.toString() ?? 'live_work';
+    final normalizedType = (rawType.isEmpty || rawType == 'multi') ? 'live_work' : rawType;
+
     return MapPinModel(
       id: json['id'] is int ? json['id'] : int.parse(json['id'].toString()),
       userId: rawUserId,
-      type: json['type']?.toString() ?? 'live_work',
+      type: normalizedType,
       title: finalTitle,
       latitude: lat,
       longitude: lng,
@@ -117,6 +167,7 @@ class MapPinModel {
       userName: userName,
       userAvatar: rawAvatar != null ? ApiConfig.fixImageUrl(rawAvatar) : null,
       showLocation: parsedShowLoc,
+      isCurrentUser: json['is_current_user'] == true || json['is_current_user'] == 1,
     );
   }
 
@@ -299,27 +350,25 @@ class MapViewScreenState extends State<MapViewScreen> {
       final swLng = bounds.southWest.longitude;
       final neLat = bounds.northEast.latitude;
       final neLng = bounds.northEast.longitude;
-      mapApiUrl = '${ApiConfig.baseUrl}/map/cards?sw_lat=$swLat&sw_lng=$swLng&ne_lat=$neLat&ne_lng=$neLng&zoom=$_currentZoom&type=live_work';
+      final effectiveZoom = _currentZoom < 13.0 ? 13.0 : _currentZoom;
+      mapApiUrl = '${ApiConfig.baseUrl}/map/cards?sw_lat=$swLat&sw_lng=$swLng&ne_lat=$neLat&ne_lng=$neLng&zoom=$effectiveZoom&type=live_work';
     } else {
       mapApiUrl = '${ApiConfig.baseUrl}/map/cards?lat=$lat&lng=$lng&radius=500&type=live_work';
     }
 
     final mapResponse = await ApiService.get(
       mapApiUrl,
-      withAuth: false,
+      withAuth: true,
     );
 
     if (!mounted) return;
 
-    final Map<int, MapPinModel> allPinsMap = {};
+    List<MapPinModel> parsedPins = [];
 
     if (mapResponse.success && mapResponse.data != null) {
       final data = mapResponse.data as Map<String, dynamic>;
       final List list = data['pins'] is List ? data['pins'] : [];
-      for (final item in list) {
-        final pin = MapPinModel.fromJson(item as Map<String, dynamic>);
-        allPinsMap[pin.id] = pin;
-      }
+      parsedPins = MapPinModel.parsePinsList(list);
 
       if (!isCameraMove && data['center'] != null && data['center'] is Map) {
         final centerLat = (data['center']['latitude'] as num?)?.toDouble();
@@ -330,23 +379,22 @@ class MapViewScreenState extends State<MapViewScreen> {
       }
     }
 
-    final parsedPins = allPinsMap.values.toList();
-
     // Group pins strictly per User (1 circle marker on map per user)
     final currentUser = AuthService.getStoredUser();
     final groupsMap = <String, UserMapPinGroup>{};
 
     for (final pin in parsedPins) {
-      final isCurrentUser = currentUser != null &&
-          ((pin.userId != null && pin.userId == currentUser.id) ||
-           (pin.userName.toLowerCase() == currentUser.name.toLowerCase()));
+      final isCurrentUser = pin.isCurrentUser ||
+          (currentUser != null &&
+              ((pin.userId != null && pin.userId == currentUser.id) ||
+               (pin.userName.toLowerCase() == currentUser.name.toLowerCase())));
 
       if (!isCurrentUser && !pin.showLocation) {
         continue;
       }
 
       final displayName = isCurrentUser ? 'YOU' : pin.userName;
-      final displayAvatar = isCurrentUser ? (currentUser.avatarUrl ?? pin.userAvatar) : pin.userAvatar;
+      final displayAvatar = isCurrentUser ? (currentUser?.avatarUrl ?? pin.userAvatar) : pin.userAvatar;
 
       final key = isCurrentUser
           ? 'you_group'
@@ -354,7 +402,7 @@ class MapViewScreenState extends State<MapViewScreen> {
 
       if (!groupsMap.containsKey(key)) {
         groupsMap[key] = UserMapPinGroup(
-          userId: isCurrentUser ? currentUser.id : pin.userId,
+          userId: isCurrentUser ? (currentUser?.id ?? pin.userId) : pin.userId,
           userName: displayName,
           userAvatar: displayAvatar,
           latitude: pin.latitude,
@@ -363,7 +411,7 @@ class MapViewScreenState extends State<MapViewScreen> {
           isCurrentUser: isCurrentUser,
         );
       } else {
-        if (!groupsMap[key]!.cards.any((c) => c.id == pin.id)) {
+        if (!groupsMap[key]!.cards.any((c) => c.id == pin.id && c.type == pin.type)) {
           groupsMap[key]!.cards.add(pin);
         }
       }
@@ -387,12 +435,22 @@ class MapViewScreenState extends State<MapViewScreen> {
       _pins = parsedPins;
       _userGroups = groupsList;
 
-      if (_userGroups.isNotEmpty && (_selectedGroup == null || !isCameraMove)) {
-        final youGroup = _userGroups.firstWhere(
-          (g) => g.isCurrentUser || g.userName == 'YOU',
-          orElse: () => _userGroups.first,
-        );
-        _selectedGroup = youGroup;
+      if (_userGroups.isNotEmpty) {
+        if (_selectedGroup == null || !isCameraMove) {
+          final youGroup = _userGroups.firstWhere(
+            (g) => g.isCurrentUser || g.userName == 'YOU',
+            orElse: () => _userGroups.first,
+          );
+          _selectedGroup = youGroup;
+        } else {
+          final matchingGroup = _userGroups.where((g) =>
+              (g.isCurrentUser && _selectedGroup!.isCurrentUser) ||
+              (g.userId != null && g.userId == _selectedGroup!.userId) ||
+              g.userName == _selectedGroup!.userName);
+          if (matchingGroup.isNotEmpty) {
+            _selectedGroup = matchingGroup.first;
+          }
+        }
       }
       _isLoading = false;
     });
@@ -412,7 +470,20 @@ class MapViewScreenState extends State<MapViewScreen> {
     _mapController.move(_mapController.camera.center, _currentZoom);
   }
 
-  void _recenter() {
+  Future<void> _recenter() async {
+    final enabled = await PresenceService.ensureDeviceGpsEnabled(
+      context: context,
+      forcePrompt: true,
+    );
+    if (!mounted) return;
+    if (enabled) {
+      await PresenceService.pingServer();
+      if (!mounted) return;
+      _centerLocation = LatLng(
+        PresenceService.currentLatitude,
+        PresenceService.currentLongitude,
+      );
+    }
     _mapController.move(_centerLocation, 14.0);
   }
 
@@ -433,22 +504,38 @@ class MapViewScreenState extends State<MapViewScreen> {
   }
 
   void _navigateToCardDetail(MapPinModel pin) {
+    final UserModel? initialOwner = pin.userId != null
+        ? UserModel(
+            id: pin.userId!,
+            name: pin.userName,
+            avatarUrl: pin.userAvatar,
+            showLocation: pin.showLocation,
+          )
+        : null;
+
     final liveWorkCard = LiveWorkCardModel(
       id: pin.id,
       title: pin.title,
+      price: pin.price is num ? (pin.price as num).toDouble() : null,
+      priceType: pin.price is String ? pin.price.toString() : null,
+      currency: pin.currency,
       latitude: pin.latitude,
       longitude: pin.longitude,
       distanceKm: pin.distanceKm,
       thumbnailUrl: pin.thumbnailUrl,
       images: pin.thumbnailUrl != null ? [pin.thumbnailUrl!] : [],
+      user: initialOwner,
     );
+
+    final normalizedCardType =
+        (pin.type.isEmpty || pin.type == 'multi') ? 'live-work' : pin.type.replaceAll('_', '-');
 
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => CardDetailScreen(
           card: liveWorkCard,
-          cardType: pin.type,
+          cardType: normalizedCardType,
         ),
       ),
     );
@@ -1143,22 +1230,30 @@ class MapViewScreenState extends State<MapViewScreen> {
                   children: [
                     Icon(Icons.near_me_outlined, size: 12, color: distanceColor),
                     const SizedBox(width: 4),
-                    Text(
-                      pin.getTrFormattedDistance(context),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: distanceColor,
+                    Flexible(
+                      child: Text(
+                        pin.getTrFormattedDistance(context),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: distanceColor,
+                        ),
                       ),
                     ),
                     if (pin.price != null && pin.price != 0) ...[
                       Text(' • ', style: TextStyle(fontSize: 11, color: AppTheme.textSecondary(context))),
-                      Text(
-                        pin.getTrFormattedPrice(context),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: priceColor,
+                      Flexible(
+                        child: Text(
+                          pin.getTrFormattedPrice(context),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: priceColor,
+                          ),
                         ),
                       ),
                     ],

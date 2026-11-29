@@ -4,6 +4,8 @@ import '../core/api_service.dart';
 import '../core/app_language.dart';
 import '../core/storage_service.dart';
 import '../models/user_model.dart';
+import 'chat_notification_service.dart';
+import 'chat_service.dart';
 import 'presence_service.dart';
 import 'profile_service.dart';
 
@@ -135,6 +137,8 @@ class AuthService {
         }
       } catch (_) {}
       await StorageService.clearSession();
+      ChatService.resetUnreadCount();
+      ChatNotificationService.resetState();
     }
     return response;
   }

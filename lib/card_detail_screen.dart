@@ -31,9 +31,9 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
   late LiveWorkCardModel _card;
   int _currentImageIndex = 0;
   bool _isAboutExpanded = true;
+  bool _isLoadingDetails = true;
   final int _selectedNavIndex = 1; // Default to Discover active tab
 
-  @override
   @override
   void initState() {
     super.initState();
@@ -55,15 +55,22 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
   }
 
   Future<void> _fetchFullDetails() async {
+    if (mounted) {
+      setState(() {
+        _isLoadingDetails = true;
+      });
+    }
+
     final updatedCard = await LiveWorkService.fetchLiveWorkDetails(_card.id, cardType: widget.cardType);
 
     if (!mounted) return;
 
-    if (updatedCard != null) {
-      setState(() {
+    setState(() {
+      if (updatedCard != null) {
         _card = updatedCard;
-      });
-    }
+      }
+      _isLoadingDetails = false;
+    });
   }
 
   CardReviewModel? get _existingUserReview {
@@ -417,6 +424,18 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Hero Image Card Container with Category & Title Overlay
+            if (_isLoadingDetails)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    minHeight: 3,
+                    color: primaryDark,
+                    backgroundColor: primaryDark.withValues(alpha: 0.15),
+                  ),
+                ),
+              ),
             _buildHeroBanner(images),
 
             const SizedBox(height: 16),
@@ -1180,12 +1199,16 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                       children: [
                         const Icon(Icons.star_rounded, size: 13, color: Color(0xFFFFB800)),
                         const SizedBox(width: 3),
-                        Text(
-                          '${userRating.toStringAsFixed(1)} ($userReviewsCount ${userReviewsCount == 1 ? context.tr('review_singular') : context.tr('reviews')})',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.textPrimary(context),
+                        Expanded(
+                          child: Text(
+                            '${userRating.toStringAsFixed(1)} ($userReviewsCount ${userReviewsCount == 1 ? context.tr('review_singular') : context.tr('reviews')})',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.textPrimary(context),
+                            ),
                           ),
                         ),
                       ],
@@ -1343,20 +1366,27 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Icon(Icons.collections_outlined, color: primaryDark, size: 20),
-                const SizedBox(width: 6),
-                Text(
-                  '${context.tr('work_gallery')} (${displayImages.length})',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary(context),
+            Expanded(
+              child: Row(
+                children: [
+                  Icon(Icons.collections_outlined, color: primaryDark, size: 20),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      '${context.tr('work_gallery')} (${displayImages.length})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textPrimary(context),
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            const SizedBox(width: 8),
             GestureDetector(
               onTap: () => _showFullImageViewer(displayImages, 0),
               child: Row(

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'card_detail_screen.dart';
 import 'core/app_dialogs.dart';
@@ -13,6 +14,7 @@ import 'models/live_work_card_model.dart';
 import 'models/user_model.dart';
 import 'services/auth_service.dart';
 import 'services/chat_notification_service.dart';
+import 'services/chat_service.dart';
 import 'services/live_work_service.dart';
 import 'services/presence_service.dart';
 import 'services/profile_service.dart';
@@ -29,13 +31,22 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  static const Duration _tabStaleDuration = Duration(seconds: 30);
+
   late int _selectedIndex;
+  late final Set<int> _activatedTabs = {widget.initialIndex};
+  final Map<int, DateTime> _tabLastRefreshed = {};
+
   UserModel? _currentUser;
   List<LiveWorkCardModel> _liveWorks = [];
   List<CategoryModel> _categories = [];
   CategoryModel? _selectedCategory;
   bool _isLoading = true;
+  bool _hasLoadedInitialHome = false;
+  double? _lastLoadedLat;
+  double? _lastLoadedLng;
+  Timer? _unreadChatTimer;
 
   final GlobalKey<DiscoverScreenState> _discoverKey = GlobalKey<DiscoverScreenState>();
   final GlobalKey<MyCardsScreenState> _myCardsKey = GlobalKey<MyCardsScreenState>();
@@ -48,48 +59,137 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _selectedIndex = widget.initialIndex;
     _loadData();
-    PresenceService.startPeriodicPing();
     PresenceService.locationNotifier.addListener(_onLocationUpdated);
+    _unreadChatTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      _refreshUnreadChatCount();
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        ChatNotificationService.startListening(context);
+        ChatNotificationService.startListening(context, false);
+        ChatNotificationService.markAppNavigationReady();
+        _initializeDevicePermissionsAndGps();
       }
     });
   }
 
-  void _onLocationUpdated() {
-    if (mounted) {
-      setState(() {});
+  Future<void> _initializeDevicePermissionsAndGps() async {
+    await PresenceService.ensureDeviceGpsEnabled(context: context);
+    if (!mounted) return;
+    PresenceService.startPeriodicPing();
+    await ChatNotificationService.requestPermissions();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshUnreadChatCount();
+      ChatNotificationService.checkForNewMessages();
+      ChatNotificationService.consumePendingNotificationNavigation();
+      PresenceService.ensureDeviceGpsEnabled(context: context).then((enabled) {
+        if (enabled && mounted) {
+          PresenceService.startPeriodicPing();
+        }
+      });
     }
+  }
+
+  void _onLocationUpdated() {
+    if (!mounted) return;
+    setState(() {});
+
+    final locData = PresenceService.locationNotifier.value;
+    if (_hasLoadedInitialHome &&
+        locData.hasExactGps &&
+        _lastLoadedLat != null &&
+        _lastLoadedLng != null) {
+      final movedKm = calculateDistanceKm(
+        lat1: _lastLoadedLat,
+        lon1: _lastLoadedLng,
+        lat2: locData.latitude,
+        lon2: locData.longitude,
+      );
+      if (movedKm != null && movedKm >= 0.5) {
+        _refreshHomeFeedInBackground();
+      }
+    }
+  }
+
+  Future<void> _refreshHomeFeedInBackground() async {
+    final lat = PresenceService.currentLatitude;
+    final lng = PresenceService.currentLongitude;
+    _lastLoadedLat = lat;
+    _lastLoadedLng = lng;
+
+    final homeData = await LiveWorkService.fetchHomeData(lat: lat, lng: lng);
+    if (!mounted) return;
+
+    setState(() {
+      _liveWorks = homeData['live_works'] as List<LiveWorkCardModel>? ?? [];
+      _categories = homeData['categories'] as List<CategoryModel>? ?? [];
+    });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _unreadChatTimer?.cancel();
+    ChatNotificationService.stopListening();
     PresenceService.locationNotifier.removeListener(_onLocationUpdated);
     _homeSearchController.dispose();
     super.dispose();
   }
 
+  Future<void> _refreshUnreadChatCount() async {
+    if (!AuthService.isLoggedIn()) {
+      ChatService.resetUnreadCount();
+      return;
+    }
+    await ChatService.fetchUnreadCount();
+  }
+
   void _performSearch() {
     final query = _homeSearchController.text.trim();
+    final bool wasActivated = _activatedTabs.contains(1);
     setState(() {
       _searchQuery = query;
+      _activatedTabs.add(1);
       _selectedIndex = 1; // Switch to Discover tab for search results
+      _tabLastRefreshed[1] = DateTime.now();
     });
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _discoverKey.currentState?.setSearchQuery(query);
-    });
+    if (wasActivated) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _discoverKey.currentState?.setSearchQuery(query);
+      });
+    }
+  }
+
+  bool _shouldRefreshTab(int index) {
+    final last = _tabLastRefreshed[index];
+    return last == null || DateTime.now().difference(last) >= _tabStaleDuration;
   }
 
   void _onTabSelected(int index) {
+    final bool isFirstActivation = !_activatedTabs.contains(index);
     setState(() {
+      _activatedTabs.add(index);
       _selectedIndex = index;
     });
 
+    if (isFirstActivation) {
+      _tabLastRefreshed[index] = DateTime.now();
+      return;
+    }
+
+    if (!_shouldRefreshTab(index) && !(index == 1 && _searchQuery.isNotEmpty)) {
+      return;
+    }
+
+    _tabLastRefreshed[index] = DateTime.now();
     switch (index) {
       case 0:
         _loadData();
@@ -114,28 +214,40 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadData() async {
-    setState(() {
-      _isLoading = true;
-    });
+    PresenceService.restoreCachedLocation();
+
+    if (!_hasLoadedInitialHome) {
+      setState(() {
+        _isLoading = true;
+      });
+    }
 
     _currentUser = AuthService.getStoredUser();
+    final double lat = PresenceService.currentLatitude;
+    final double lng = PresenceService.currentLongitude;
+    _lastLoadedLat = lat;
+    _lastLoadedLng = lng;
 
-    // Ensure device GPS location is fresh before querying home feed
-    await PresenceService.pingServer();
+    final homeFuture = LiveWorkService.fetchHomeData(lat: lat, lng: lng);
+    final profileFuture = AuthService.isLoggedIn()
+        ? ProfileService.fetchUserProfile()
+        : Future<UserModel?>.value(_currentUser);
+    final unreadFuture = _refreshUnreadChatCount();
 
-    final homeData = await LiveWorkService.fetchHomeData(
-      lat: PresenceService.currentLatitude,
-      lng: PresenceService.currentLongitude,
-    );
-    final profile = await ProfileService.fetchUserProfile();
+    final results = await Future.wait<dynamic>([homeFuture, profileFuture, unreadFuture]);
 
     if (!mounted) return;
 
+    final homeData = results[0] as Map<String, dynamic>;
+    final profile = results[1] as UserModel?;
+
+    _tabLastRefreshed[0] = DateTime.now();
     setState(() {
       _currentUser = profile ?? _currentUser;
       _liveWorks = homeData['live_works'] as List<LiveWorkCardModel>? ?? [];
       _categories = homeData['categories'] as List<CategoryModel>? ?? [];
       _isLoading = false;
+      _hasLoadedInitialHome = true;
     });
   }
 
@@ -170,14 +282,22 @@ class _HomeScreenState extends State<HomeScreen> {
         index: _selectedIndex,
         children: [
           _buildOriginalHomeView(),
-          DiscoverScreen(
-            key: _discoverKey,
-            initialCategory: _selectedCategory,
-            initialSearch: _searchQuery,
-          ),
-          MyCardsScreen(key: _myCardsKey),
-          MapViewScreen(key: _mapKey),
-          ProfileScreen(key: _profileKey),
+          _activatedTabs.contains(1)
+              ? DiscoverScreen(
+                  key: _discoverKey,
+                  initialCategory: _selectedCategory,
+                  initialSearch: _searchQuery,
+                )
+              : const SizedBox.shrink(),
+          _activatedTabs.contains(2)
+              ? MyCardsScreen(key: _myCardsKey)
+              : const SizedBox.shrink(),
+          _activatedTabs.contains(3)
+              ? MapViewScreen(key: _mapKey)
+              : const SizedBox.shrink(),
+          _activatedTabs.contains(4)
+              ? ProfileScreen(key: _profileKey)
+              : const SizedBox.shrink(),
         ],
       ),
       bottomNavigationBar: _buildBottomNavBar(),
@@ -226,6 +346,21 @@ class _HomeScreenState extends State<HomeScreen> {
         iconColor: Colors.redAccent,
       );
     }
+  }
+
+  Widget _buildChatIconButton(Color primaryDark) {
+    return HomeChatIconButton(
+      iconColor: primaryDark,
+      onPressed: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const ChatListScreen()),
+        );
+        if (mounted) {
+          _refreshUnreadChatCount();
+        }
+      },
+    );
   }
 
   Widget _buildOriginalHomeView() {
@@ -280,34 +415,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   Row(
                     children: [
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const ChatListScreen()),
-                          );
-                        },
-                        child: Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: AppTheme.surface(context),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppTheme.border(context)),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: AppTheme.isDark(context) ? 0.2 : 0.05),
-                                blurRadius: 10,
-                              ),
-                            ],
-                          ),
-                          child: Icon(
-                            Icons.chat_bubble_outline_rounded,
-                            color: primaryDark,
-                            size: 20,
-                          ),
-                        ),
-                      ),
+                      _buildChatIconButton(primaryDark),
                       const SizedBox(width: 8),
                       Container(
                         width: 42,
@@ -483,11 +591,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(height: 15),
                           ElevatedButton(
-                            onPressed: () {
-                              setState(() {
-                                _selectedIndex = 1;
-                              });
-                            },
+                            onPressed: () => _onTabSelected(1),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF0D9488),
                               foregroundColor: Colors.white,
@@ -524,11 +628,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   TextButton(
-                    onPressed: () {
-                      setState(() {
-                        _selectedIndex = 1;
-                      });
-                    },
+                    onPressed: () => _onTabSelected(1),
                     child: Row(
                       children: [
                         Text(context.tr('view_all'), style: TextStyle(color: AppTheme.textSecondary(context))),
@@ -727,6 +827,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         height: 90,
                         width: double.infinity,
                         fit: BoxFit.cover,
+                        cacheWidth: 600,
                         errorBuilder: (context, error, stackTrace) => Container(
                           height: 90,
                           color: AppTheme.subtleBackground(context),
@@ -1087,6 +1188,82 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Home header chat button that displays an unread message badge when > 0.
+class HomeChatIconButton extends StatelessWidget {
+  final Color iconColor;
+  final VoidCallback onPressed;
+
+  const HomeChatIconButton({
+    super.key,
+    required this.iconColor,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onPressed,
+      child: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: AppTheme.surface(context),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.border(context)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: AppTheme.isDark(context) ? 0.2 : 0.05),
+              blurRadius: 10,
+            ),
+          ],
+        ),
+        child: ValueListenableBuilder<int>(
+          valueListenable: ChatService.unreadCountNotifier,
+          builder: (context, unreadCount, _) {
+            final badgeLabel = unreadCount > 99 ? '99+' : '$unreadCount';
+            return Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  Icons.chat_bubble_outline_rounded,
+                  color: iconColor,
+                  size: 20,
+                ),
+                if (unreadCount > 0)
+                  Positioned(
+                    top: 3,
+                    right: 3,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: Colors.redAccent,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppTheme.surface(context), width: 1.5),
+                      ),
+                      child: Center(
+                        child: Text(
+                          badgeLabel,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            height: 1.1,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
