@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_language.dart';
 
@@ -21,6 +22,11 @@ class StorageService {
 
   static Future<void> init() async {
     _prefs ??= await SharedPreferences.getInstance();
+  }
+
+  @visibleForTesting
+  static Future<void> reloadForTest() async {
+    _prefs = await SharedPreferences.getInstance();
   }
 
   // Language Settings Management

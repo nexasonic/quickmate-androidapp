@@ -12,6 +12,7 @@ import 'screens/card_reviews_screen.dart';
 import 'services/auth_service.dart';
 import 'services/live_work_service.dart';
 import 'services/presence_service.dart';
+import 'widgets/user_avatar.dart';
 
 class UserPublicProfileScreen extends StatefulWidget {
   final UserModel user;
@@ -325,13 +326,11 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
                         color: Colors.white,
                         shape: BoxShape.circle,
                       ),
-                      child: CircleAvatar(
+                      child: UserAvatar(
+                        imageUrl: avatarUrl,
                         radius: 34,
                         backgroundColor: primaryDark,
-                        backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
-                        child: avatarUrl == null || avatarUrl.isEmpty
-                            ? const Icon(Icons.person, color: Colors.white, size: 34)
-                            : null,
+                        fallbackIconSize: 34,
                       ),
                     ),
                     Positioned(
@@ -1125,13 +1124,11 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
                     children: [
                       Row(
                         children: [
-                          CircleAvatar(
+                          UserAvatar(
+                            imageUrl: avatar,
                             radius: 16,
                             backgroundColor: primaryDark,
-                            backgroundImage: avatar != null && avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                            child: avatar == null || avatar.isEmpty
-                                ? const Icon(Icons.person, color: Colors.white, size: 16)
-                                : null,
+                            fallbackIconSize: 16,
                           ),
                           const SizedBox(width: 8),
                           Expanded(

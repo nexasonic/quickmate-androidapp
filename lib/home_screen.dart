@@ -44,6 +44,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   CategoryModel? _selectedCategory;
   bool _isLoading = true;
   bool _hasLoadedInitialHome = false;
+  bool _hasPromptedRoleSelection = false;
   double? _lastLoadedLat;
   double? _lastLoadedLng;
   Timer? _unreadChatTimer;
@@ -249,6 +250,176 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _isLoading = false;
       _hasLoadedInitialHome = true;
     });
+
+    if (AuthService.isLoggedIn() &&
+        _currentUser != null &&
+        !_currentUser!.roleSelected &&
+        !_hasPromptedRoleSelection) {
+      _hasPromptedRoleSelection = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _showRoleSelectionDialog();
+        }
+      });
+    }
+  }
+
+  Future<void> _showRoleSelectionDialog() async {
+    String selectedRole = 'normal';
+    bool isSaving = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setModalState) {
+          final primaryDark = AppTheme.primary(dialogCtx);
+
+          Widget buildRoleTile({
+            required String value,
+            required IconData icon,
+            required String title,
+            required String desc,
+          }) {
+            final bool selected = selectedRole == value;
+            return InkWell(
+              onTap: isSaving ? null : () => setModalState(() => selectedRole = value),
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: selected ? primaryDark.withValues(alpha: 0.08) : AppTheme.subtleBackground(dialogCtx),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: selected ? primaryDark : AppTheme.border(dialogCtx),
+                    width: selected ? 1.6 : 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: selected ? primaryDark : AppTheme.border(dialogCtx),
+                      child: Icon(icon, color: Colors.white, size: 18),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              color: AppTheme.textPrimary(dialogCtx),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            desc,
+                            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(dialogCtx)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (selected) Icon(Icons.check_circle_rounded, color: primaryDark, size: 20),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          return PopScope(
+            canPop: false,
+            child: AlertDialog(
+              backgroundColor: AppTheme.surface(dialogCtx),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+              title: Text(
+                context.tr('choose_account_type'),
+                style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary(dialogCtx)),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.tr('choose_account_type_desc'),
+                      style: TextStyle(fontSize: 13, color: AppTheme.textSecondary(dialogCtx)),
+                    ),
+                    const SizedBox(height: 14),
+                    buildRoleTile(
+                      value: 'normal',
+                      icon: Icons.person_outline_rounded,
+                      title: context.tr('role_client_title'),
+                      desc: context.tr('role_client_desc'),
+                    ),
+                    buildRoleTile(
+                      value: 'freelancer',
+                      icon: Icons.handyman_outlined,
+                      title: context.tr('role_freelancer_title'),
+                      desc: context.tr('role_freelancer_desc'),
+                    ),
+                    buildRoleTile(
+                      value: 'business',
+                      icon: Icons.storefront_outlined,
+                      title: context.tr('role_business_title'),
+                      desc: context.tr('role_business_desc'),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryDark,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                    onPressed: isSaving
+                        ? null
+                        : () async {
+                            setModalState(() => isSaving = true);
+                            final res = await AuthService.selectAccountRole(selectedRole);
+                            if (!dialogCtx.mounted) return;
+                            if (res.success) {
+                              Navigator.pop(dialogCtx);
+                              if (mounted) {
+                                _loadData();
+                              }
+                            } else {
+                              setModalState(() => isSaving = false);
+                              AppDialogs.showToastModal(
+                                dialogCtx,
+                                message: res.message,
+                                icon: Icons.error_outline_rounded,
+                                iconColor: Colors.redAccent,
+                              );
+                            }
+                          },
+                    child: isSaving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : Text(
+                            context.tr('confirm_continue'),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   List<LiveWorkCardModel> get _displayedLiveWorks {

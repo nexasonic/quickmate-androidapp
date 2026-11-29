@@ -13,6 +13,7 @@ import 'screens/saved_cards_screen.dart';
 import 'screens/settings_screen.dart';
 import 'services/auth_service.dart';
 import 'services/profile_service.dart';
+import 'widgets/user_avatar.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -306,7 +307,7 @@ class ProfileScreenState extends State<ProfileScreen> {
     final userEmail = loggedIn ? (_user?.email ?? (_user?.phone ?? context.tr('quickmate_user'))) : context.tr('login_manage_account');
     String? avatarUrl = _user?.avatarUrl;
     if (loggedIn && avatarUrl != null && avatarUrl.isNotEmpty) {
-      avatarUrl = "${ApiConfig.fixImageUrl(avatarUrl)}?t=$_imageTimestamp";
+      avatarUrl = ApiConfig.withCacheBuster(avatarUrl, _imageTimestamp);
     } else {
       avatarUrl = null;
     }
@@ -346,13 +347,12 @@ class ProfileScreenState extends State<ProfileScreen> {
         ),
         child: Row(
           children: [
-            CircleAvatar(
+            UserAvatar(
+              imageUrl: avatarUrl,
               radius: 30,
               backgroundColor: primaryDark,
-              backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
-              child: avatarUrl == null || avatarUrl.isEmpty
-                  ? Icon(loggedIn ? Icons.person : Icons.login_rounded, color: Colors.white, size: 28)
-                  : null,
+              fallbackIcon: loggedIn ? Icons.person : Icons.login_rounded,
+              fallbackIconSize: 28,
             ),
             const SizedBox(width: 14),
             Expanded(

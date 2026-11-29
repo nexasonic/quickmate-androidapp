@@ -12,6 +12,7 @@ import 'services/auth_service.dart';
 import 'services/live_work_service.dart';
 import 'services/presence_service.dart';
 import 'user_public_profile_screen.dart';
+import 'widgets/user_avatar.dart';
 
 class CardDetailScreen extends StatefulWidget {
   final LiveWorkCardModel card;
@@ -1159,15 +1160,11 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           ),
           child: Row(
             children: [
-              CircleAvatar(
+              UserAvatar(
+                imageUrl: owner.avatarUrl,
                 radius: 24,
                 backgroundColor: primaryDark,
-                backgroundImage: owner.avatarUrl != null && owner.avatarUrl!.isNotEmpty
-                    ? NetworkImage(owner.avatarUrl!)
-                    : null,
-                child: owner.avatarUrl == null || owner.avatarUrl!.isEmpty
-                    ? const Icon(Icons.person, color: Colors.white, size: 24)
-                    : null,
+                fallbackIconSize: 24,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1657,13 +1654,11 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                   children: [
                     Row(
                       children: [
-                        CircleAvatar(
+                        UserAvatar(
+                          imageUrl: avatar,
                           radius: 18,
                           backgroundColor: primaryDark,
-                          backgroundImage: avatar != null && avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                          child: avatar == null || avatar.isEmpty
-                              ? const Icon(Icons.person, color: Colors.white, size: 18)
-                              : null,
+                          fallbackIconSize: 18,
                         ),
                         const SizedBox(width: 10),
                         Expanded(

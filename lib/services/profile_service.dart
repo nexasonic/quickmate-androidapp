@@ -360,10 +360,52 @@ class ProfileService {
     }
 
     if (response.success && response.data != null) {
-      final userMap = response.data['user'] as Map<String, dynamic>? ?? response.data;
-      if (userMap is Map<String, dynamic>) {
-        await StorageService.saveUser(userMap);
+      final userMap = response.data['user'] as Map<String, dynamic>? ??
+          (response.data is Map<String, dynamic> ? response.data as Map<String, dynamic> : null);
+      if (userMap != null) {
+        final existing = StorageService.getUser() ?? <String, dynamic>{};
+        await StorageService.saveUser({...existing, ...userMap});
       }
+    }
+    return response;
+  }
+
+  /// Remove user avatar photo and mark manual removal on server.
+  static Future<ApiResponse> removeAvatarPhoto() async {
+    final response = await ApiService.delete(ApiConfig.updateAvatar);
+    if (response.success) {
+      final existing = StorageService.getUser() ?? <String, dynamic>{};
+      final dataMap = response.data is Map<String, dynamic>
+          ? response.data as Map<String, dynamic>
+          : <String, dynamic>{};
+      await StorageService.saveUser({
+        ...existing,
+        'avatar_url': null,
+        if (dataMap.containsKey('is_google_user')) 'is_google_user': dataMap['is_google_user'],
+        if (dataMap.containsKey('can_import_google_photo'))
+          'can_import_google_photo': dataMap['can_import_google_photo'],
+      });
+    }
+    return response;
+  }
+
+  /// Import or re-import user's Google profile photo.
+  static Future<ApiResponse> importGoogleAvatar({String? avatarUrl}) async {
+    final response = await ApiService.post(
+      ApiConfig.importGoogleAvatar,
+      body: avatarUrl != null && avatarUrl.isNotEmpty ? {'avatar_url': avatarUrl} : null,
+    );
+    if (response.success) {
+      final existing = StorageService.getUser() ?? <String, dynamic>{};
+      final dataMap = response.data is Map<String, dynamic>
+          ? response.data as Map<String, dynamic>
+          : <String, dynamic>{};
+      await StorageService.saveUser({
+        ...existing,
+        if (dataMap['avatar_url'] != null) 'avatar_url': dataMap['avatar_url'],
+        'is_google_user': dataMap['is_google_user'] ?? true,
+        'can_import_google_photo': dataMap['can_import_google_photo'] ?? false,
+      });
     }
     return response;
   }

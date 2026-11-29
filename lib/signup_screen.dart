@@ -84,6 +84,58 @@ class _SignupScreenState extends State<SignupScreen> {
     }
   }
 
+  Future<void> _handleGoogleSignIn() async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final response = await AuthService.signInWithGoogle();
+
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+
+      if (response == null) return;
+
+      if (response.success) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const HomeScreen()),
+          (route) => false,
+        );
+      } else {
+        AppDialogs.showToastModal(
+          context,
+          message: response.message.isNotEmpty ? response.message : context.tr('google_signin_failed'),
+          icon: Icons.error_outline_rounded,
+          iconColor: Colors.redAccent,
+          iconBgColor: const Color(0xFFFEE2E2),
+        );
+      }
+    } catch (e) {
+      debugPrint('Google Sign In Error: $e');
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+
+      final String errStr = e.toString();
+      final String userMsg = errStr.contains('10')
+          ? context.tr('google_signin_dev_error')
+          : context.trParams('google_signin_error_msg', {'error': errStr});
+
+      AppDialogs.showToastModal(
+        context,
+        message: userMsg,
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+        iconBgColor: const Color(0xFFFEE2E2),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -110,8 +162,8 @@ class _SignupScreenState extends State<SignupScreen> {
 
           SafeArea(
             child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(30),
                   child: BackdropFilter(
@@ -178,7 +230,13 @@ class _SignupScreenState extends State<SignupScreen> {
                             isLoading: _isLoading,
                             onPressed: _handleSignup,
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 14),
+                          _buildSocialButton(
+                            text: context.tr('sign_in_with_google'),
+                            icon: Icons.g_mobiledata,
+                            onPressed: _isLoading ? () {} : _handleGoogleSignIn,
+                          ),
+                          const SizedBox(height: 16),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -339,6 +397,46 @@ class _SignupScreenState extends State<SignupScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSocialButton({
+    required String text,
+    required IconData icon,
+    required VoidCallback onPressed,
+  }) {
+    return Container(
+      width: double.infinity,
+      height: 48,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(25),
+        color: Colors.black.withValues(alpha: 0.2),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(25),
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: [
+                Icon(icon, color: Colors.white, size: 22),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                  ),
+                ),
+                const SizedBox(width: 24),
+              ],
+            ),
           ),
         ),
       ),

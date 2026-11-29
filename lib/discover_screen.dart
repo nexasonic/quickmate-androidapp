@@ -11,6 +11,7 @@ import 'models/user_model.dart';
 import 'services/auth_service.dart';
 import 'services/live_work_service.dart';
 import 'services/presence_service.dart';
+import 'widgets/user_avatar.dart';
 
 class DiscoverScreen extends StatefulWidget {
   final CategoryModel? initialCategory;
@@ -555,13 +556,11 @@ class DiscoverScreenState extends State<DiscoverScreen> {
                   width: 2,
                 ),
               ),
-              child: CircleAvatar(
+              child: UserAvatar(
+                imageUrl: avatarUrl,
                 radius: 18,
                 backgroundColor: primaryDark,
-                backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
-                child: avatarUrl == null || avatarUrl.isEmpty
-                    ? const Icon(Icons.person, color: Colors.white, size: 18)
-                    : null,
+                fallbackIconSize: 18,
               ),
             ),
           ],

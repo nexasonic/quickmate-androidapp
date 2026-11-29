@@ -8,7 +8,10 @@ class UserModel {
   final String? email;
   final String? phone;
   final String? accountType;
+  final bool roleSelected;
   final bool isVerified;
+  final bool isGoogleUser;
+  final bool canImportGooglePhoto;
   final String? avatarUrl;
   final bool isOnline;
   final String? lastSeenHuman;
@@ -33,7 +36,10 @@ class UserModel {
     this.email,
     this.phone,
     this.accountType,
+    this.roleSelected = true,
     this.isVerified = false,
+    this.isGoogleUser = false,
+    this.canImportGooglePhoto = false,
     this.avatarUrl,
     this.isOnline = false,
     this.lastSeenHuman,
@@ -111,16 +117,36 @@ class UserModel {
         ? rawLang.toInt()
         : (rawLang != null ? AppLanguage.languageCodeToInt(rawLang.toString()) : 1);
 
+    final dynamic rawRoleSelected = json.containsKey('role_selected')
+        ? json['role_selected']
+        : (userMap.containsKey('role_selected') ? userMap['role_selected'] : null);
+    final bool parsedRoleSelected = rawRoleSelected == null
+        ? true
+        : parseBoolFlag(rawRoleSelected, true);
+
+    final bool parsedIsGoogleUser = parseBoolFlag(
+      json['is_google_user'] ?? userMap['is_google_user'] ?? profile['is_google_user'],
+      false,
+    );
+
+    final bool parsedCanImportGooglePhoto = parseBoolFlag(
+      json['can_import_google_photo'] ?? userMap['can_import_google_photo'] ?? profile['can_import_google_photo'],
+      false,
+    );
+
     return UserModel(
       id: rawId,
       name: json['name'] ?? userMap['name'] ?? AppLanguage.trCode('user_profile'),
       email: json['email'] ?? userMap['email'],
       phone: json['phone'] ?? userMap['phone'],
       accountType: json['account_type'] ?? userMap['account_type'],
+      roleSelected: parsedRoleSelected,
       isVerified: json['is_verified'] == true ||
           json['is_verified'] == 1 ||
           profile['is_verified'] == true ||
           profile['identity_verified'] == true,
+      isGoogleUser: parsedIsGoogleUser,
+      canImportGooglePhoto: parsedCanImportGooglePhoto,
       avatarUrl: rawAvatar != null && rawAvatar.isNotEmpty
           ? ApiConfig.fixImageUrl(rawAvatar)
           : null,
@@ -150,7 +176,10 @@ class UserModel {
       'email': email,
       'phone': phone,
       'account_type': accountType,
+      'role_selected': roleSelected,
       'is_verified': isVerified,
+      'is_google_user': isGoogleUser,
+      'can_import_google_photo': canImportGooglePhoto,
       'avatar_url': avatarUrl,
       'is_online': isOnline,
       'rating': rating,

@@ -6,6 +6,7 @@ import '../login_screen.dart';
 import '../models/live_work_card_model.dart';
 import '../services/auth_service.dart';
 import '../services/live_work_service.dart';
+import '../widgets/user_avatar.dart';
 
 class CardReviewsScreen extends StatefulWidget {
   final int cardId;
@@ -653,13 +654,11 @@ class _CardReviewsScreenState extends State<CardReviewsScreen> {
         children: [
           Row(
             children: [
-              CircleAvatar(
+              UserAvatar(
+                imageUrl: avatar,
                 radius: 18,
                 backgroundColor: primaryDark,
-                backgroundImage: avatar != null && avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                child: avatar == null || avatar.isEmpty
-                    ? const Icon(Icons.person, color: Colors.white, size: 18)
-                    : null,
+                fallbackIconSize: 18,
               ),
               const SizedBox(width: 10),
               Expanded(

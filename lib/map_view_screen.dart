@@ -13,6 +13,7 @@ import 'models/user_model.dart';
 import 'my_cards_screen.dart';
 import 'services/auth_service.dart';
 import 'services/presence_service.dart';
+import 'widgets/user_avatar.dart';
 
 class MapPinModel {
   final int id;
@@ -717,26 +718,22 @@ class MapViewScreenState extends State<MapViewScreen> {
                                                         ),
                                                       ],
                                                     ),
-                                                    child: CircleAvatar(
+                                                    child: UserAvatar(
+                                                      imageUrl: avatar,
                                                       radius: isSelected ? 22 : 18,
                                                       backgroundColor: const Color(0xFF064E3B),
-                                                      backgroundImage: avatar != null && avatar.isNotEmpty
-                                                          ? NetworkImage(avatar)
-                                                          : null,
-                                                      child: avatar == null || avatar.isEmpty
-                                                          ? Text(
-                                                              isYou
-                                                                  ? context.tr('you')
-                                                                  : (group.userName.isNotEmpty
-                                                                      ? String.fromCharCode(group.userName.runes.first).toUpperCase()
-                                                                      : 'U'),
-                                                              style: const TextStyle(
-                                                                color: Colors.white,
-                                                                fontSize: 10,
-                                                                fontWeight: FontWeight.bold,
-                                                              ),
-                                                            )
-                                                          : null,
+                                                      fallback: Text(
+                                                        isYou
+                                                            ? context.tr('you')
+                                                            : (group.userName.isNotEmpty
+                                                                ? String.fromCharCode(group.userName.runes.first).toUpperCase()
+                                                                : 'U'),
+                                                        style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 10,
+                                                          fontWeight: FontWeight.bold,
+                                                        ),
+                                                      ),
                                                     ),
                                                   ),
 
@@ -1037,20 +1034,16 @@ class MapViewScreenState extends State<MapViewScreen> {
               Expanded(
                 child: Row(
                   children: [
-                    CircleAvatar(
+                    UserAvatar(
+                      imageUrl: group.userAvatar,
                       radius: 16,
                       backgroundColor: primaryDark,
-                      backgroundImage: group.userAvatar != null && group.userAvatar!.isNotEmpty
-                          ? NetworkImage(group.userAvatar!)
-                          : null,
-                      child: group.userAvatar == null || group.userAvatar!.isEmpty
-                          ? Text(
-                              isYou
-                                  ? String.fromCharCode(context.tr('you').runes.first).toUpperCase()
-                                  : (group.userName.isNotEmpty ? String.fromCharCode(group.userName.runes.first).toUpperCase() : 'U'),
-                              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                            )
-                          : null,
+                      fallback: Text(
+                        isYou
+                            ? String.fromCharCode(context.tr('you').runes.first).toUpperCase()
+                            : (group.userName.isNotEmpty ? String.fromCharCode(group.userName.runes.first).toUpperCase() : 'U'),
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(

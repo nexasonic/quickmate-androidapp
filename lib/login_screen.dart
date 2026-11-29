@@ -1,6 +1,5 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'core/app_dialogs.dart';
 import 'core/app_language.dart';
 import 'signup_screen.dart';
@@ -83,48 +82,32 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      final googleSignIn = GoogleSignIn();
-      await googleSignIn.signOut().catchError((_) => null);
+      final response = await AuthService.signInWithGoogle();
 
-      final googleAccount = await googleSignIn.signIn();
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
 
-      if (googleAccount != null) {
-        final response = await AuthService.socialLogin(
-          providerName: 'google',
-          providerId: googleAccount.id,
-          email: googleAccount.email,
-          name: googleAccount.displayName ?? googleAccount.email.split('@').first,
-          avatarUrl: googleAccount.photoUrl,
-        );
+      if (response == null) return;
 
-        if (!mounted) return;
-        setState(() {
-          _isLoading = false;
-        });
-
-        if (response.success) {
-          if (Navigator.canPop(context)) {
-            Navigator.pop(context, true);
-          } else {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (context) => const HomeScreen()),
-            );
-          }
+      if (response.success) {
+        if (Navigator.canPop(context)) {
+          Navigator.pop(context, true);
         } else {
-          AppDialogs.showToastModal(
+          Navigator.pushReplacement(
             context,
-            message: response.message.isNotEmpty ? response.message : context.tr('google_signin_failed'),
-            icon: Icons.error_outline_rounded,
-            iconColor: Colors.redAccent,
-            iconBgColor: const Color(0xFFFEE2E2),
+            MaterialPageRoute(builder: (context) => const HomeScreen()),
           );
         }
       } else {
-        if (!mounted) return;
-        setState(() {
-          _isLoading = false;
-        });
+        AppDialogs.showToastModal(
+          context,
+          message: response.message.isNotEmpty ? response.message : context.tr('google_signin_failed'),
+          icon: Icons.error_outline_rounded,
+          iconColor: Colors.redAccent,
+          iconBgColor: const Color(0xFFFEE2E2),
+        );
       }
     } catch (e) {
       debugPrint('Google Sign In Error: $e');

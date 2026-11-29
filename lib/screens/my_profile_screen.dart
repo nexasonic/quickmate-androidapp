@@ -14,6 +14,7 @@ import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/presence_service.dart';
 import '../services/profile_service.dart';
+import '../widgets/user_avatar.dart';
 import 'saved_cards_screen.dart';
 
 class MyProfileScreen extends StatefulWidget {
@@ -217,6 +218,161 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       }
       debugPrint('Error uploading image: $e');
     }
+  }
+
+  Future<void> _handleRemoveAvatar() async {
+    setState(() {
+      _isUploadingPhoto = true;
+    });
+
+    final response = await ProfileService.removeAvatarPhoto();
+
+    if (!mounted) return;
+    setState(() {
+      _isUploadingPhoto = false;
+    });
+
+    PaintingBinding.instance.imageCache.clear();
+    PaintingBinding.instance.imageCache.clearLiveImages();
+
+    if (response.success) {
+      AppDialogs.showToastModal(
+        context,
+        message: context.tr('photo_removed'),
+      );
+      await _loadProfileData();
+    } else {
+      AppDialogs.showToastModal(
+        context,
+        message: response.message.isNotEmpty ? response.message : context.tr('unable_remove_card'),
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
+    }
+  }
+
+  Future<void> _handleImportGoogleAvatar() async {
+    setState(() {
+      _isUploadingPhoto = true;
+    });
+
+    final response = await ProfileService.importGoogleAvatar();
+
+    if (!mounted) return;
+    setState(() {
+      _isUploadingPhoto = false;
+    });
+
+    PaintingBinding.instance.imageCache.clear();
+    PaintingBinding.instance.imageCache.clearLiveImages();
+
+    if (response.success) {
+      AppDialogs.showToastModal(
+        context,
+        message: context.tr('google_photo_imported'),
+      );
+      await _loadProfileData();
+    } else {
+      AppDialogs.showToastModal(
+        context,
+        message: response.message.isNotEmpty ? response.message : context.tr('google_signin_failed'),
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
+    }
+  }
+
+  void _showAvatarOptionsSheet(String? currentAvatarUrl) {
+    final bool hasAvatar = currentAvatarUrl != null && currentAvatarUrl.isNotEmpty;
+    final bool canImportGoogle = (_fullProfile?['can_import_google_photo'] == true) ||
+        (_user?.canImportGooglePhoto == true);
+
+    if (!hasAvatar && !canImportGoogle) {
+      _pickCropAndUploadImage(isCover: false);
+      return;
+    }
+
+    final primaryDark = AppTheme.primary(context);
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppTheme.surface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: AppTheme.border(sheetCtx),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Text(
+                context.tr('choose_photo_option'),
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimary(sheetCtx),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: primaryDark.withValues(alpha: 0.12),
+                  child: Icon(Icons.photo_library_outlined, color: primaryDark),
+                ),
+                title: Text(
+                  context.tr('upload_crop_photo'),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.textPrimary(sheetCtx)),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  _pickCropAndUploadImage(isCover: false);
+                },
+              ),
+              if (canImportGoogle)
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: const Color(0xFF4285F4).withValues(alpha: 0.12),
+                    child: const Icon(Icons.g_mobiledata_rounded, color: Color(0xFF4285F4), size: 28),
+                  ),
+                  title: Text(
+                    context.tr('use_google_photo'),
+                    style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.textPrimary(sheetCtx)),
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    _handleImportGoogleAvatar();
+                  },
+                ),
+              if (hasAvatar)
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: Colors.red.withValues(alpha: 0.12),
+                    child: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                  ),
+                  title: Text(
+                    context.tr('remove_photo'),
+                    style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.red),
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    _handleRemoveAvatar();
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _applyVerificationConfig(Map<String, dynamic> source) {
@@ -2417,7 +2573,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         userMap['avatar_url']?.toString() ??
         _user?.avatarUrl;
     if (avatarUrl != null && avatarUrl.isNotEmpty) {
-      avatarUrl = "${ApiConfig.fixImageUrl(avatarUrl)}?t=$_imageTimestamp";
+      avatarUrl = ApiConfig.withCacheBuster(avatarUrl, _imageTimestamp);
     }
 
     String? coverUrl = profileData['cover_url']?.toString() ??
@@ -2664,13 +2820,11 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                         ],
                       ),
                       padding: const EdgeInsets.all(3),
-                      child: CircleAvatar(
+                      child: UserAvatar(
+                        imageUrl: avatarUrl,
                         radius: 36,
                         backgroundColor: primaryDark,
-                        backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
-                        child: avatarUrl == null || avatarUrl.isEmpty
-                            ? const Icon(Icons.person, color: Colors.white, size: 36)
-                            : null,
+                        fallbackIconSize: 36,
                       ),
                     ),
 
@@ -2691,7 +2845,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                       top: 0,
                       right: 0,
                       child: GestureDetector(
-                        onTap: () => _pickCropAndUploadImage(isCover: false),
+                        onTap: () => _showAvatarOptionsSheet(avatarUrl),
                         child: Container(
                           padding: const EdgeInsets.all(5),
                           decoration: BoxDecoration(

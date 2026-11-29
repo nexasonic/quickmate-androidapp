@@ -118,6 +118,76 @@ class AuthService {
     return response;
   }
 
+  /// Prompt native Google Sign-In and authenticate/register with the backend.
+  /// Returns `null` if the user dismissed the Google account picker.
+  static Future<ApiResponse?> signInWithGoogle() async {
+    final googleSignIn = GoogleSignIn();
+    await googleSignIn.signOut().catchError((_) => null);
+
+    final googleAccount = await googleSignIn.signIn();
+    if (googleAccount == null) {
+      return null;
+    }
+
+    return socialLogin(
+      providerName: 'google',
+      providerId: googleAccount.id,
+      email: googleAccount.email,
+      name: googleAccount.displayName ?? googleAccount.email.split('@').first,
+      avatarUrl: googleAccount.photoUrl,
+    );
+  }
+
+  /// Prompt native Google Sign-In and link Google to the currently logged-in account.
+  /// Returns `null` if the user dismissed the Google account picker.
+  static Future<ApiResponse?> connectGoogleAccount() async {
+    final googleSignIn = GoogleSignIn();
+    await googleSignIn.signOut().catchError((_) => null);
+
+    final googleAccount = await googleSignIn.signIn();
+    if (googleAccount == null) {
+      return null;
+    }
+
+    final response = await ApiService.post(
+      ApiConfig.connectSocial,
+      body: {
+        'provider_name': 'google',
+        'provider_id': googleAccount.id,
+        'avatar_url': googleAccount.photoUrl,
+      },
+    );
+
+    if (response.success && response.data is Map<String, dynamic>) {
+      final userMap = response.data['user'] as Map<String, dynamic>?;
+      if (userMap != null) {
+        final existing = StorageService.getUser() ?? <String, dynamic>{};
+        await StorageService.saveUser({...existing, ...userMap});
+        await ProfileService.applySyncedSettings({'user': userMap});
+      }
+    }
+
+    return response;
+  }
+
+  /// Save the user's selected account role (normal, freelancer, business) after first social login.
+  static Future<ApiResponse> selectAccountRole(String accountType) async {
+    final response = await ApiService.post(
+      ApiConfig.roleSelect,
+      body: {'account_type': accountType},
+    );
+
+    if (response.success && response.data is Map<String, dynamic>) {
+      final userMap = response.data['user'] as Map<String, dynamic>?;
+      if (userMap != null) {
+        final existing = StorageService.getUser() ?? <String, dynamic>{};
+        await StorageService.saveUser({...existing, ...userMap});
+      }
+    }
+
+    return response;
+  }
+
   static Future<ApiResponse> logout() async {
     PresenceService.stopPeriodicPing();
     ApiResponse response;

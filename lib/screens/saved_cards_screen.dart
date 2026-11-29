@@ -10,6 +10,7 @@ import '../login_screen.dart';
 import '../models/live_work_card_model.dart';
 import '../services/auth_service.dart';
 import '../services/live_work_service.dart';
+import '../widgets/user_avatar.dart';
 
 class SavedCardsScreen extends StatefulWidget {
   const SavedCardsScreen({super.key});
@@ -351,15 +352,11 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                     // Provider Avatar & Name + Bookmark Remove Button Row
                     Row(
                       children: [
-                        CircleAvatar(
+                        UserAvatar(
+                          imageUrl: providerAvatar,
                           radius: 12,
                           backgroundColor: primaryDark,
-                          backgroundImage: providerAvatar != null && providerAvatar.isNotEmpty
-                              ? NetworkImage(providerAvatar)
-                              : null,
-                          child: providerAvatar == null || providerAvatar.isEmpty
-                              ? const Icon(Icons.person, color: Colors.white, size: 12)
-                              : null,
+                          fallbackIconSize: 12,
                         ),
                         const SizedBox(width: 6),
                         Expanded(

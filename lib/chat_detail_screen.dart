@@ -12,6 +12,7 @@ import 'models/live_work_card_model.dart';
 import 'services/auth_service.dart';
 import 'services/chat_notification_service.dart';
 import 'services/chat_service.dart';
+import 'widgets/user_avatar.dart';
 
 class ChatDetailScreen extends StatefulWidget {
   final Map<String, dynamic> chatData;
@@ -556,13 +557,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           children: [
             Stack(
               children: [
-                CircleAvatar(
+                UserAvatar(
+                  imageUrl: avatar,
                   radius: 20,
                   backgroundColor: primaryDark,
-                  backgroundImage: avatar != null && avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                  child: avatar == null || avatar.isEmpty
-                      ? const Icon(Icons.person, color: Colors.white, size: 20)
-                      : null,
+                  fallbackIconSize: 20,
                 ),
                 if (_isUserOnline && !_isBlocked)
                   Positioned(

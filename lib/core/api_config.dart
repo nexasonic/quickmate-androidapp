@@ -19,6 +19,8 @@ class ApiConfig {
   static const String register = '$baseUrl/auth/register';
   static const String logout = '$baseUrl/auth/logout';
   static const String socialLogin = '$baseUrl/auth/social-login';
+  static const String roleSelect = '$baseUrl/auth/role-select';
+  static const String connectSocial = '$baseUrl/auth/connect-social';
 
   // Home & Feed
   static const String home = '$baseUrl/home';
@@ -48,6 +50,7 @@ class ApiConfig {
   // Profile
   static const String profile = '$baseUrl/user/profile';
   static const String updateAvatar = '$baseUrl/user/avatar';
+  static const String importGoogleAvatar = '$baseUrl/user/avatar/google';
 
   // Saved Cards / Bookmarks
   static const String savedCards = '$baseUrl/saved-cards';
@@ -107,5 +110,13 @@ class ApiConfig {
       }
     }
     return formatted;
+  }
+
+  /// Append a cache-busting timestamp safely to local or external URLs.
+  static String withCacheBuster(String? url, int timestamp) {
+    final fixed = fixImageUrl(url);
+    if (fixed.isEmpty) return '';
+    final separator = fixed.contains('?') ? '&' : '?';
+    return '$fixed${separator}t=$timestamp';
   }
 }

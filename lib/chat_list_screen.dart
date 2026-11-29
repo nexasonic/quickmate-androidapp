@@ -7,6 +7,7 @@ import 'login_screen.dart';
 import 'models/chat_model.dart';
 import 'services/auth_service.dart';
 import 'services/chat_service.dart';
+import 'widgets/user_avatar.dart';
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
@@ -341,13 +342,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
             // Avatar with Online Indicator Dot
             Stack(
               children: [
-                CircleAvatar(
+                UserAvatar(
+                  imageUrl: avatar,
                   radius: 26,
                   backgroundColor: primaryDark,
-                  backgroundImage: avatar != null && avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                  child: avatar == null || avatar.isEmpty
-                      ? const Icon(Icons.person, color: Colors.white, size: 26)
-                      : null,
+                  fallbackIconSize: 26,
                 ),
                 Positioned(
                   right: 1,

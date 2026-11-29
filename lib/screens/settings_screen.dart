@@ -3,6 +3,7 @@ import '../core/app_dialogs.dart';
 import '../core/app_language.dart';
 import '../core/app_theme.dart';
 import '../core/storage_service.dart';
+import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/profile_service.dart';
 import 'blocked_users_screen.dart';
@@ -23,6 +24,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late bool _notifVibrate;
   late bool _notifPromotions;
   late bool _privacyShowLocation;
+  UserModel? _user;
+  bool _isConnectingGoogle = false;
 
   final List<String> _themes = ['System', 'Light', 'Dark'];
 
@@ -42,15 +45,74 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _notifVibrate = StorageService.getNotifVibrate();
     _notifPromotions = StorageService.getNotifPromotions();
     _privacyShowLocation = StorageService.getPrivacyShowLocation();
+    _user = AuthService.getStoredUser();
   }
 
   Future<void> _syncFromServer() async {
     if (!AuthService.isLoggedIn()) return;
-    await ProfileService.fetchUserProfile();
+    final fetched = await ProfileService.fetchUserProfile();
     if (!mounted) return;
     setState(() {
       _loadLocalSettings();
+      if (fetched != null) {
+        _user = fetched;
+      }
     });
+  }
+
+  Future<void> _handleConnectGoogle() async {
+    if (_isConnectingGoogle) return;
+    setState(() {
+      _isConnectingGoogle = true;
+    });
+
+    try {
+      final response = await AuthService.connectGoogleAccount();
+      if (!mounted) return;
+
+      if (response == null) {
+        setState(() {
+          _isConnectingGoogle = false;
+        });
+        return;
+      }
+
+      if (response.success) {
+        await ProfileService.fetchUserProfile();
+        if (!mounted) return;
+        setState(() {
+          _isConnectingGoogle = false;
+          _user = AuthService.getStoredUser();
+        });
+        AppDialogs.showToastModal(
+          context,
+          message: response.message.isNotEmpty
+              ? response.message
+              : context.tr('google_connected_success'),
+        );
+      } else {
+        setState(() {
+          _isConnectingGoogle = false;
+        });
+        AppDialogs.showToastModal(
+          context,
+          message: response.message.isNotEmpty ? response.message : context.tr('google_signin_failed'),
+          icon: Icons.error_outline_rounded,
+          iconColor: Colors.redAccent,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isConnectingGoogle = false;
+      });
+      AppDialogs.showToastModal(
+        context,
+        message: context.tr('google_signin_failed'),
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
+    }
   }
 
   String _getTranslatedTheme(String theme) {
@@ -310,6 +372,70 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
               ]),
+              if (AuthService.isLoggedIn()) ...[
+                const SizedBox(height: 20),
+                _buildSectionHeader(context.tr('connected_accounts'), context),
+                _buildCardGroup(context, [
+                  ListTile(
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF4285F4).withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.g_mobiledata_rounded, color: Color(0xFF4285F4), size: 22),
+                    ),
+                    title: Text(
+                      'Google',
+                      style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context)),
+                    ),
+                    subtitle: Text(
+                      (_user?.isGoogleUser == true)
+                          ? (_user?.email ?? context.tr('google_connected_as'))
+                          : context.tr('google_account_desc'),
+                      style: TextStyle(color: AppTheme.textSecondary(context), fontSize: 12),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: (_user?.isGoogleUser == true)
+                        ? Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
+                            ),
+                            child: Text(
+                              context.tr('google_connected'),
+                              style: const TextStyle(
+                                color: Color(0xFF059669),
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          )
+                        : OutlinedButton(
+                            onPressed: _isConnectingGoogle ? null : _handleConnectGoogle,
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(color: primaryDark),
+                              foregroundColor: primaryDark,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                            ),
+                            child: _isConnectingGoogle
+                                ? SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: primaryDark),
+                                  )
+                                : Text(
+                                    context.tr('connect_google'),
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                  ),
+                          ),
+                  ),
+                ]),
+              ],
             ],
           ),
         ),

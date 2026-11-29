@@ -6,6 +6,7 @@ import '../login_screen.dart';
 import '../models/chat_model.dart';
 import '../services/auth_service.dart';
 import '../services/chat_service.dart';
+import '../widgets/user_avatar.dart';
 
 class BlockedUsersScreen extends StatefulWidget {
   const BlockedUsersScreen({super.key});
@@ -228,22 +229,18 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
                               ),
                               child: Row(
                                 children: [
-                                  CircleAvatar(
+                                  UserAvatar(
+                                    imageUrl: avatar,
                                     radius: 22,
                                     backgroundColor: primaryDark,
-                                    backgroundImage: avatar != null && avatar.isNotEmpty
-                                        ? NetworkImage(avatar)
-                                        : null,
-                                    child: avatar == null || avatar.isEmpty
-                                        ? Text(
-                                            item.name.isNotEmpty ? item.name[0].toUpperCase() : '?',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 16,
-                                            ),
-                                          )
-                                        : null,
+                                    fallback: Text(
+                                      item.name.isNotEmpty ? item.name[0].toUpperCase() : '?',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                      ),
+                                    ),
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
