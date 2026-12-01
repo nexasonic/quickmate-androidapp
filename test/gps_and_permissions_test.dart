@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:quickmate/core/api_config.dart';
 import 'package:quickmate/core/app_theme.dart';
 import 'package:quickmate/core/storage_service.dart';
 import 'package:quickmate/home_screen.dart';
@@ -320,5 +321,50 @@ void main() {
     PresenceService.stopPeriodicPing();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
+  });
+
+  testWidgets(
+      'When whileInUse GPS is active on Android, HomeScreen shows Background Location Disclosure once and opens App Settings on Continue',
+      (tester) async {
+    PresenceService.targetPlatformOverride = TargetPlatform.android;
+    PresenceService.checkPermissionOverride = () async => LocationPermission.whileInUse;
+    PresenceService.isLocationServiceEnabledOverride = () async => true;
+    PresenceService.getCurrentPositionOverride = (_) async => _fakePosition(9.9312328, 76.2673041);
+    bool openedAppSettings = false;
+    PresenceService.openAppSettingsOverride = () async {
+      openedAppSettings = true;
+      return true;
+    };
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const HomeScreen(),
+      ),
+    );
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Background Location Disclosure'), findsOneWidget);
+    expect(find.textContaining('even when the app is closed or not in use'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
+    expect(find.text('Not now'), findsOneWidget);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(openedAppSettings, isTrue);
+    expect(StorageService.hasShownBackgroundLocationDisclosure(), isTrue);
+
+    PresenceService.stopPeriodicPing();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  test('ApiConfig targets HTTPS production endpoints without local IP', () {
+    expect(ApiConfig.baseUrl, 'https://quickmate.nexasonic.com/api/v1');
+    expect(ApiConfig.storageUrl, 'https://quickmate.nexasonic.com/storage/');
+    expect(ApiConfig.baseUrl.contains('10.0.2.2'), isFalse);
+    expect(ApiConfig.fixImageUrl('/storage/cards/a.png'), 'https://quickmate.nexasonic.com/storage/cards/a.png');
   });
 }

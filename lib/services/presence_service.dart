@@ -52,6 +52,7 @@ class PresenceService with WidgetsBindingObserver {
   static bool _isObserverRegistered = false;
   static bool _isSyncing = false;
   static Future<bool>? _gpsEnsureInFlight;
+  static Future<bool>? _bgPromptInFlight;
   static Future<LocationPermission>? _permissionRequestInFlight;
   static bool _hasPromptedGpsFallbackThisSession = false;
   static bool _hasPromptedPermissionThisSession = false;
@@ -145,6 +146,7 @@ class PresenceService with WidgetsBindingObserver {
   static void resetTestState() {
     stopPeriodicPing();
     _gpsEnsureInFlight = null;
+    _bgPromptInFlight = null;
     _permissionRequestInFlight = null;
     _hasPromptedGpsFallbackThisSession = false;
     _hasPromptedPermissionThisSession = false;
@@ -271,6 +273,102 @@ class PresenceService with WidgetsBindingObserver {
       return false;
     } catch (e) {
       debugPrint('[PresenceService] ensureDeviceGpsEnabled error: $e');
+      return false;
+    }
+  }
+
+  static Future<LocationPermission?> getLocationPermissionStatus() async {
+    try {
+      return await _checkLocationPermission();
+    } on MissingPluginException {
+      return null;
+    } on UnimplementedError {
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Open App Settings so the user can select "Allow all the time" or enable permissions.
+  static Future<bool> openDeviceAppSettings() async {
+    try {
+      return await _openAppSettings();
+    } on MissingPluginException {
+      return false;
+    } on UnimplementedError {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Show Google Play's mandatory Prominent Disclosure before directing users to
+  /// grant background location ("Allow all the time") in App Settings.
+  static Future<bool> promptBackgroundLocationIfNeeded({
+    required BuildContext context,
+    bool forcePrompt = false,
+  }) async {
+    if (_bgPromptInFlight != null) {
+      return _bgPromptInFlight!;
+    }
+    final future = _promptBackgroundLocationInternal(
+      context: context,
+      forcePrompt: forcePrompt,
+    );
+    _bgPromptInFlight = future;
+    try {
+      return await future;
+    } finally {
+      _bgPromptInFlight = null;
+    }
+  }
+
+  static Future<bool> _promptBackgroundLocationInternal({
+    required BuildContext context,
+    bool forcePrompt = false,
+  }) async {
+    if (kIsWeb || _effectivePlatform != TargetPlatform.android) {
+      return false;
+    }
+    try {
+      final permission = await _checkLocationPermission();
+      if (permission == LocationPermission.always) {
+        return true;
+      }
+      if (permission != LocationPermission.whileInUse) {
+        return false;
+      }
+      if (!forcePrompt && StorageService.hasShownBackgroundLocationDisclosure()) {
+        return false;
+      }
+      if (!context.mounted) {
+        return false;
+      }
+
+      await StorageService.saveBackgroundLocationDisclosureShown(true);
+      if (!context.mounted) {
+        return false;
+      }
+
+      await AppDialogs.showPermissionActionModal(
+        context,
+        title: context.tr('bg_location_disclosure_title'),
+        message: context.tr('bg_location_disclosure_desc'),
+        actionLabel: context.tr('continue_label'),
+        cancelLabel: context.tr('not_now'),
+        icon: Icons.my_location_rounded,
+        iconColor: const Color(0xFF094943),
+        onAction: () async {
+          await _openAppSettings();
+        },
+      );
+      return false;
+    } on MissingPluginException {
+      return false;
+    } on UnimplementedError {
+      return false;
+    } catch (e) {
+      debugPrint('[PresenceService] promptBackgroundLocationIfNeeded error: $e');
       return false;
     }
   }

@@ -785,6 +785,17 @@ class AppLanguage {
       'role_business_title': 'Business / Company',
       'role_business_desc': 'List your storefront, offers, and job openings',
       'confirm_continue': 'Confirm & Continue',
+
+      // Background Location Prominent Disclosure & Settings
+      'bg_location_disclosure_title': 'Background Location Disclosure',
+      'bg_location_disclosure_desc':
+          'QuickMate collects location data in the background to keep your live worker availability and nearby distances accurate for customers, even when the app is closed or not in use.\n\nTap Continue and select Permissions > Location > Allow all the time, or choose Not now to use location only while the app is open.',
+      'continue_label': 'Continue',
+      'not_now': 'Not now',
+      'background_location_title': 'Background Location Updates',
+      'background_location_enabled_desc': 'Enabled ("Allow all the time") — updates nearby availability in background',
+      'background_location_while_in_use_desc': 'While using app — tap to allow background updates ("Allow all the time")',
+      'background_location_denied_desc': 'Location permission off — tap to open App Settings',
     },
     'hi': {
       // General & Navigation

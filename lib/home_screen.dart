@@ -78,10 +78,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _initializeDevicePermissionsAndGps() async {
-    await PresenceService.ensureDeviceGpsEnabled(context: context);
+    final gpsEnabled = await PresenceService.ensureDeviceGpsEnabled(context: context);
     if (!mounted) return;
     PresenceService.startPeriodicPing();
     await ChatNotificationService.requestPermissions();
+    if (!mounted || !gpsEnabled) return;
+    await PresenceService.promptBackgroundLocationIfNeeded(context: context);
   }
 
   @override

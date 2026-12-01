@@ -533,8 +533,10 @@ void main() {
     expect(dispatched.last['vibrate'], isFalse);
 
     // Turn both back ON and confirm next incoming message uses sound & vibration
+    await tester.ensureVisible(soundSwitch);
     await tester.tap(soundSwitch);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(vibrateSwitch);
     await tester.tap(vibrateSwitch);
     await tester.pumpAndSettle();
     expect(StorageService.getNotifSound(), isTrue);

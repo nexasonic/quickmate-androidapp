@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import '../core/app_dialogs.dart';
 import '../core/app_language.dart';
 import '../core/app_theme.dart';
 import '../core/storage_service.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
+import '../services/presence_service.dart';
 import '../services/profile_service.dart';
 import 'blocked_users_screen.dart';
 
@@ -15,7 +17,7 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObserver {
   late String _selectedTheme;
   late String _selectedLanguageCode;
   late bool _notifJobAlerts;
@@ -24,6 +26,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late bool _notifVibrate;
   late bool _notifPromotions;
   late bool _privacyShowLocation;
+  LocationPermission? _locationPermission;
   UserModel? _user;
   bool _isConnectingGoogle = false;
 
@@ -32,8 +35,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadLocalSettings();
     _syncFromServer();
+    _refreshLocationPermission();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshLocationPermission();
+    }
+  }
+
+  Future<void> _refreshLocationPermission() async {
+    final status = await PresenceService.getLocationPermissionStatus();
+    if (!mounted) return;
+    setState(() {
+      _locationPermission = status;
+    });
   }
 
   void _loadLocalSettings() {
@@ -341,6 +367,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         iconColor: const Color(0xFFF59E0B),
                       );
                     }
+                  },
+                ),
+                Divider(height: 1, indent: 56, color: AppTheme.divider(context)),
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.isDark(context)
+                          ? primaryDark.withValues(alpha: 0.2)
+                          : primaryDark.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.my_location_rounded, color: primaryDark, size: 20),
+                  ),
+                  title: Text(
+                    context.tr('background_location_title'),
+                    style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context)),
+                  ),
+                  subtitle: Text(
+                    _locationPermission == LocationPermission.always
+                        ? context.tr('background_location_enabled_desc')
+                        : (_locationPermission == LocationPermission.whileInUse
+                            ? context.tr('background_location_while_in_use_desc')
+                            : context.tr('background_location_denied_desc')),
+                    style: TextStyle(color: AppTheme.textSecondary(context)),
+                  ),
+                  trailing: Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary(context)),
+                  onTap: () async {
+                    if (_locationPermission == LocationPermission.whileInUse) {
+                      await PresenceService.promptBackgroundLocationIfNeeded(
+                        context: context,
+                        forcePrompt: true,
+                      );
+                    } else {
+                      await PresenceService.openDeviceAppSettings();
+                    }
+                    await _refreshLocationPermission();
                   },
                 ),
                 Divider(height: 1, indent: 56, color: AppTheme.divider(context)),

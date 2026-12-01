@@ -33,10 +33,10 @@ void backgroundLocationCallbackDispatcher() {
           return true;
         }
 
-        // 2. Check location permissions
+        // 2. Check background location permission ("Allow all the time")
         LocationPermission permission = await Geolocator.checkPermission();
-        if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
-          debugPrint('[WorkManager] Location permission denied for background execution');
+        if (permission != LocationPermission.always) {
+          debugPrint('[WorkManager] Background location ("Allow all the time") not granted ($permission); skipping background GPS sync');
           return true;
         }
 
