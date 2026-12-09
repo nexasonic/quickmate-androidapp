@@ -80,12 +80,15 @@ class ApiService {
     return headers;
   }
 
-  static ApiResponse _handleResponse(http.Response response) {
+  static Future<ApiResponse> _handleResponse(http.Response response) async {
     if (response.statusCode == 401) {
-      StorageService.clearSession();
+      await StorageService.clearSession();
     }
     try {
       final json = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 403 && json['banned'] == true) {
+        await StorageService.clearSession();
+      }
       return ApiResponse.fromJson(json, response.statusCode);
     } catch (_) {
       return ApiResponse(
@@ -104,7 +107,7 @@ class ApiService {
   ) async {
     try {
       final response = await requestFn(_getClient()).timeout(const Duration(seconds: 15));
-      return _handleResponse(response);
+      return await _handleResponse(response);
     } catch (e) {
       return ApiResponse(
         success: false,
@@ -150,9 +153,13 @@ class ApiService {
     );
   }
 
-  static Future<ApiResponse> delete(String url, {bool withAuth = true}) {
+  static Future<ApiResponse> delete(String url, {Map<String, dynamic>? body, bool withAuth = true}) {
     return _send(
-      (client) => client.delete(Uri.parse(url), headers: _getHeaders(withAuth: withAuth)),
+      (client) => client.delete(
+        Uri.parse(url),
+        headers: _getHeaders(withAuth: withAuth),
+        body: body != null ? jsonEncode(body) : null,
+      ),
     );
   }
 
@@ -185,7 +192,7 @@ class ApiService {
 
       final streamedResponse = await request.send().timeout(const Duration(seconds: 30));
       final response = await http.Response.fromStream(streamedResponse);
-      return _handleResponse(response);
+      return await _handleResponse(response);
     } catch (e) {
       return ApiResponse(
         success: false,

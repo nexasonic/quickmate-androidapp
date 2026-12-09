@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -42,6 +43,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
   bool _isLoading = true;
   List<LiveWorkCardModel> _allCards = [];
   List<CategoryModel> _categories = [];
+  Timer? _expiryTicker;
 
   Future<void> refresh() => _loadData();
 
@@ -49,6 +51,17 @@ class MyCardsScreenState extends State<MyCardsScreen> {
   void initState() {
     super.initState();
     _loadData();
+    _expiryTicker = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _expiryTicker?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -188,13 +201,30 @@ class MyCardsScreenState extends State<MyCardsScreen> {
     return null;
   }
 
-  String _normalizeExpiryTime(String? raw) {
+  String _normalizeExpiryTime(String? raw, {int? hours}) {
+    if (hours != null && hours > 0) {
+      final h = hours.clamp(1, 24);
+      if (h <= 1) return '1 hour';
+      if (h <= 2) return '2 hours';
+      if (h <= 3) return '3 hours';
+      if (h <= 6) return '6 hours';
+      if (h <= 12) return '12 hours';
+      return '24 hours (Default)';
+    }
     if (raw == null || raw.isEmpty) return '24 hours (Default)';
-    final lower = raw.trim().toLowerCase();
-    if (lower.contains('12')) return '12 hours';
-    if (lower.contains('24')) return '24 hours (Default)';
-    if (lower.contains('48')) return '48 hours';
-    if (lower.contains('7') || lower.contains('day')) return '7 days';
+    final match = RegExp(r'(\d+)').firstMatch(raw.trim().toLowerCase());
+    if (match != null) {
+      final parsed = int.tryParse(match.group(1) ?? '');
+      if (parsed != null && parsed > 0) {
+        final h = parsed.clamp(1, 24);
+        if (h <= 1) return '1 hour';
+        if (h <= 2) return '2 hours';
+        if (h <= 3) return '3 hours';
+        if (h <= 6) return '6 hours';
+        if (h <= 12) return '12 hours';
+        return '24 hours (Default)';
+      }
+    }
     return '24 hours (Default)';
   }
 
@@ -212,7 +242,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
 
     int? selectedCategoryId = cardToEdit?.category?.id;
 
-    String selectedExpiry = _normalizeExpiryTime(cardToEdit?.expiresAt);
+    String selectedExpiry = _normalizeExpiryTime(cardToEdit?.availability, hours: cardToEdit?.expiryHours);
     String? selectedBudgetType = _normalizeBudgetType(cardToEdit?.priceType);
 
     final List<String> currentTags = List<String>.from(cardToEdit?.tags ?? []);
@@ -461,10 +491,12 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                               value: selectedExpiry,
                               hintText: context.tr('select_expiry'),
                               items: [
+                                const DropdownMenuItem(value: '1 hour', child: Text('1 hour', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12))),
+                                const DropdownMenuItem(value: '2 hours', child: Text('2 hours', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12))),
+                                const DropdownMenuItem(value: '3 hours', child: Text('3 hours', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12))),
+                                const DropdownMenuItem(value: '6 hours', child: Text('6 hours', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12))),
                                 DropdownMenuItem(value: '12 hours', child: Text(context.tr('expiry_12_hours'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
                                 DropdownMenuItem(value: '24 hours (Default)', child: Text(context.tr('expiry_24_hours_default'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
-                                DropdownMenuItem(value: '48 hours', child: Text(context.tr('expiry_48_hours'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
-                                DropdownMenuItem(value: '7 days', child: Text(context.tr('expiry_7_days'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
                               ],
                               onChanged: (val) {
                                 if (val != null) setModalState(() => selectedExpiry = val);
@@ -1803,7 +1835,9 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                       child: SizedBox(
                         height: 36,
                         child: OutlinedButton(
-                          onPressed: () => _toggleStatus(card),
+                          onPressed: card.isExpired
+                              ? () => _repostOrUpdateCard(card)
+                              : () => _toggleStatus(card),
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 2),
                             side: BorderSide(
@@ -1859,7 +1893,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                 const Icon(Icons.arrow_upward_rounded, size: 13, color: Color(0xFF059669)),
                                 const SizedBox(width: 3),
                                 Text(
-                                  card.isExpired ? context.tr('create_card') : context.tr('update'),
+                                  context.tr('update'),
                                   style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF059669)),
                                 ),
                               ],

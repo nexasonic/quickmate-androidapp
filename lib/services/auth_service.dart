@@ -188,6 +188,19 @@ class AuthService {
     return response;
   }
 
+  static Future<void> _clearLocalSession() async {
+    PresenceService.stopPeriodicPing();
+    try {
+      final googleSignIn = GoogleSignIn();
+      if (await googleSignIn.isSignedIn()) {
+        await googleSignIn.signOut();
+      }
+    } catch (_) {}
+    await StorageService.clearSession();
+    ChatService.resetUnreadCount();
+    ChatNotificationService.resetState();
+  }
+
   static Future<ApiResponse> logout() async {
     PresenceService.stopPeriodicPing();
     ApiResponse response;
@@ -200,16 +213,45 @@ class AuthService {
         statusCode: 500,
       );
     } finally {
-      try {
-        final googleSignIn = GoogleSignIn();
-        if (await googleSignIn.isSignedIn()) {
-          await googleSignIn.signOut();
-        }
-      } catch (_) {}
-      await StorageService.clearSession();
-      ChatService.resetUnreadCount();
-      ChatNotificationService.resetState();
+      await _clearLocalSession();
     }
+    return response;
+  }
+
+  static Future<ApiResponse> submitContactSupport({
+    required String name,
+    required String email,
+    required String subject,
+    required String message,
+  }) {
+    return ApiService.post(
+      ApiConfig.supportContact,
+      body: {
+        'name': name.trim(),
+        'email': email.trim(),
+        'subject': subject.trim(),
+        'message': message.trim(),
+      },
+      withAuth: isLoggedIn(),
+    );
+  }
+
+  static Future<ApiResponse> deleteAccount({
+    required String reason,
+    String? details,
+  }) async {
+    final response = await ApiService.delete(
+      ApiConfig.deleteAccount,
+      body: {
+        'reason': reason.trim(),
+        if (details != null && details.trim().isNotEmpty) 'details': details.trim(),
+      },
+    );
+
+    if (response.success) {
+      await _clearLocalSession();
+    }
+
     return response;
   }
 

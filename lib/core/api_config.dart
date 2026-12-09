@@ -26,6 +26,7 @@ class ApiConfig {
     return '$baseUrl/cards/$formattedType/$id';
   }
   static String addUserReview(int userId) => '$baseUrl/users/$userId/reviews';
+  static String reportUser(int userId) => '$baseUrl/users/$userId/report';
   static const String recordView = '$baseUrl/cards/view';
 
   // My Live Work Cards CRUD
@@ -44,6 +45,10 @@ class ApiConfig {
   // Saved Cards / Bookmarks
   static const String savedCards = '$baseUrl/saved-cards';
   static const String toggleSavedCard = '$baseUrl/saved-cards/toggle';
+
+  // Support & Account Deletion
+  static const String supportContact = '$baseUrl/support/contact';
+  static const String deleteAccount = '$baseUrl/user/account';
 
   // Razorpay Payee Display Config (Key ID and verification fee come from Laravel .env)
   static const String payeeName = 'NexaSonic QuickMate';

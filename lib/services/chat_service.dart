@@ -8,11 +8,13 @@ class ChatBlockStatus {
   final bool isBlocked;
   final int? blockedById;
   final bool blockedByMe;
+  final bool allowsMessages;
 
   const ChatBlockStatus({
     this.isBlocked = false,
     this.blockedById,
     this.blockedByMe = false,
+    this.allowsMessages = true,
   });
 
   factory ChatBlockStatus.fromMap(Map<String, dynamic>? map) {
@@ -21,10 +23,13 @@ class ChatBlockStatus {
     final parsedBlockedById = rawBlockedById is int
         ? rawBlockedById
         : int.tryParse(rawBlockedById?.toString() ?? '');
+    final rawAllows = map['allows_messages'];
+    final parsedAllows = rawAllows == null ? true : (rawAllows != false && rawAllows != 0);
     return ChatBlockStatus(
       isBlocked: map['is_blocked'] == true || map['is_blocked'] == 1,
       blockedById: parsedBlockedById,
       blockedByMe: map['blocked_by_me'] == true || map['blocked_by_me'] == 1,
+      allowsMessages: parsedAllows,
     );
   }
 }
@@ -32,10 +37,14 @@ class ChatBlockStatus {
 class ChatStartResult {
   final int? conversationId;
   final ChatBlockStatus blockStatus;
+  final bool allowsMessages;
+  final String errorMessage;
 
   const ChatStartResult({
     this.conversationId,
     this.blockStatus = const ChatBlockStatus(),
+    this.allowsMessages = true,
+    this.errorMessage = '',
   });
 }
 
@@ -125,12 +134,18 @@ class ChatService {
       final map = response.data as Map<String, dynamic>;
       final convoIdRaw = map['conversation_id'];
       final convoId = convoIdRaw is int ? convoIdRaw : int.tryParse(convoIdRaw?.toString() ?? '');
+      final status = ChatBlockStatus.fromMap(map);
       return ChatStartResult(
         conversationId: convoId,
-        blockStatus: ChatBlockStatus.fromMap(map),
+        blockStatus: status,
+        allowsMessages: status.allowsMessages,
       );
     }
-    return const ChatStartResult();
+    final bool blockedByPrivacy = response.statusCode == 403 && response.message.toLowerCase().contains('messages');
+    return ChatStartResult(
+      allowsMessages: !blockedByPrivacy,
+      errorMessage: response.message,
+    );
   }
 
   /// Start or retrieve an existing conversation with a target user ID and optional referenced card.
@@ -151,7 +166,7 @@ class ChatService {
       final List list = response.data is List ? response.data : (response.data['data'] ?? []);
       final messages = list.map((item) => ChatMessageModel.fromJson(item as Map<String, dynamic>)).toList();
       final metaMap = response.meta;
-      final blockStatus = (metaMap != null && metaMap.containsKey('is_blocked'))
+      final blockStatus = (metaMap != null && (metaMap.containsKey('is_blocked') || metaMap.containsKey('allows_messages')))
           ? ChatBlockStatus.fromMap(metaMap)
           : null;
       return ChatMessagesResult(

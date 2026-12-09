@@ -18,6 +18,18 @@ class ProfileService {
     if (hasShowLoc) {
       await StorageService.savePrivacyShowLocation(userModel.showLocation);
     }
+    if (dataMap.containsKey('show_phone') || profile.containsKey('show_phone') || userMap.containsKey('show_phone')) {
+      await StorageService.savePrivacyShowPhone(userModel.showPhone);
+    }
+    if (dataMap.containsKey('show_whatsapp') || profile.containsKey('show_whatsapp') || userMap.containsKey('show_whatsapp')) {
+      await StorageService.savePrivacyShowWhatsapp(userModel.showWhatsapp);
+    }
+    if (dataMap.containsKey('show_social_links') || profile.containsKey('show_social_links') || userMap.containsKey('show_social_links')) {
+      await StorageService.savePrivacyShowSocialLinks(userModel.showSocialLinks);
+    }
+    if (dataMap.containsKey('allow_messages') || profile.containsKey('allow_messages') || profile.containsKey('privacy_allow_messages') || userMap.containsKey('allow_messages')) {
+      await StorageService.savePrivacyAllowMessages(userModel.allowMessages);
+    }
 
     if (profile.containsKey('notif_job_alerts') || userMap.containsKey('notif_job_alerts')) {
       await StorageService.saveNotifJobAlerts(userModel.notifJobAlerts);
@@ -91,6 +103,10 @@ class ProfileService {
     String? workingHours,
     String? availabilityStatus,
     bool? showLocation,
+    bool? showPhone,
+    bool? showWhatsapp,
+    bool? showSocialLinks,
+    bool? allowMessages,
     bool? notifJobAlerts,
     bool? notifMessages,
     bool? notifSound,
@@ -117,6 +133,10 @@ class ProfileService {
     if (workingHours != null) body['working_hours'] = workingHours;
     if (availabilityStatus != null) body['availability_status'] = availabilityStatus;
     if (showLocation != null) body['show_location'] = showLocation;
+    if (showPhone != null) body['show_phone'] = showPhone;
+    if (showWhatsapp != null) body['show_whatsapp'] = showWhatsapp;
+    if (showSocialLinks != null) body['show_social_links'] = showSocialLinks;
+    if (allowMessages != null) body['allow_messages'] = allowMessages;
     if (notifJobAlerts != null) body['notif_job_alerts'] = notifJobAlerts;
     if (notifMessages != null) body['notif_messages'] = notifMessages;
     if (notifSound != null) body['notif_sound'] = notifSound;
@@ -133,6 +153,7 @@ class ProfileService {
         final dataMap = response.data as Map<String, dynamic>;
         final userModel = UserModel.fromJson(dataMap);
         await StorageService.saveUser(userModel.toJson());
+        await applySyncedSettings(dataMap);
       }
     }
 
@@ -511,5 +532,29 @@ class ProfileService {
       );
     }
     return response;
+  }
+
+  /// Submit a report against another user.
+  static Future<ApiResponse> reportUser({
+    required int userId,
+    required String reason,
+    required String description,
+    String? cardType,
+    int? cardId,
+  }) async {
+    final body = <String, dynamic>{
+      'reason': reason.trim(),
+      'description': description.trim(),
+    };
+    if (cardType != null && cardType.trim().isNotEmpty) {
+      body['card_type'] = cardType.trim();
+    }
+    if (cardId != null) {
+      body['card_id'] = cardId;
+    }
+    return await ApiService.post(
+      ApiConfig.reportUser(userId),
+      body: body,
+    );
   }
 }

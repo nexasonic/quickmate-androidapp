@@ -21,6 +21,14 @@ class UserModel {
   final double? latitude;
   final double? longitude;
   final bool showLocation;
+  final bool showPhone;
+  final bool showWhatsapp;
+  final bool showSocialLinks;
+  final bool allowMessages;
+  final String? whatsapp;
+  final String? linkedin;
+  final String? instagram;
+  final String? website;
   final bool notifJobAlerts;
   final bool notifMessages;
   final bool notifSound;
@@ -49,6 +57,14 @@ class UserModel {
     this.latitude,
     this.longitude,
     this.showLocation = true,
+    this.showPhone = false,
+    this.showWhatsapp = false,
+    this.showSocialLinks = true,
+    this.allowMessages = true,
+    this.whatsapp,
+    this.linkedin,
+    this.instagram,
+    this.website,
     this.notifJobAlerts = true,
     this.notifMessages = true,
     this.notifSound = true,
@@ -107,6 +123,24 @@ class UserModel {
         userMap['show_location'] != false &&
         userMap['show_location'] != 0);
 
+    bool parseAllowMessagesFlag() {
+      final rawFlag = json['allow_messages'] ?? profile['allow_messages'] ?? userMap['allow_messages'];
+      if (rawFlag != null) return parseBoolFlag(rawFlag, true);
+      final rawStr = (json['privacy_allow_messages'] ?? profile['privacy_allow_messages'] ?? userMap['privacy_allow_messages'])
+          ?.toString()
+          .trim()
+          .toLowerCase();
+      if (rawStr == 'no one' || rawStr == 'none' || rawStr == 'off' || rawStr == '0' || rawStr == 'false') {
+        return false;
+      }
+      return true;
+    }
+
+    String? pickNonEmpty(String key) {
+      final v = (json[key] ?? profile[key] ?? userMap[key])?.toString().trim();
+      return (v != null && v.isNotEmpty && v.toLowerCase() != 'null') ? v : null;
+    }
+
     final dynamic rawTheme = profile['pref_theme'] ?? json['pref_theme'] ?? userMap['pref_theme'];
     final dynamic rawLang = profile['pref_language'] ?? json['pref_language'] ?? userMap['pref_language'];
 
@@ -158,6 +192,14 @@ class UserModel {
       latitude: parsedLat,
       longitude: parsedLng,
       showLocation: parsedShowLoc,
+      showPhone: parseBoolFlag(json['show_phone'] ?? profile['show_phone'] ?? userMap['show_phone'], false),
+      showWhatsapp: parseBoolFlag(json['show_whatsapp'] ?? profile['show_whatsapp'] ?? userMap['show_whatsapp'], false),
+      showSocialLinks: parseBoolFlag(json['show_social_links'] ?? profile['show_social_links'] ?? userMap['show_social_links'], true),
+      allowMessages: parseAllowMessagesFlag(),
+      whatsapp: pickNonEmpty('whatsapp'),
+      linkedin: pickNonEmpty('linkedin'),
+      instagram: pickNonEmpty('instagram'),
+      website: pickNonEmpty('website'),
       notifJobAlerts: parseBoolFlag(profile['notif_job_alerts'] ?? json['notif_job_alerts'] ?? userMap['notif_job_alerts'], true),
       notifMessages: parseBoolFlag(profile['notif_messages'] ?? json['notif_messages'] ?? userMap['notif_messages'], true),
       notifSound: parseBoolFlag(profile['notif_sound'] ?? json['notif_sound'] ?? userMap['notif_sound'], true),
@@ -188,6 +230,14 @@ class UserModel {
       if (latitude != null) 'latitude': latitude,
       if (longitude != null) 'longitude': longitude,
       'show_location': showLocation,
+      'show_phone': showPhone,
+      'show_whatsapp': showWhatsapp,
+      'show_social_links': showSocialLinks,
+      'allow_messages': allowMessages,
+      if (whatsapp != null) 'whatsapp': whatsapp,
+      if (linkedin != null) 'linkedin': linkedin,
+      if (instagram != null) 'instagram': instagram,
+      if (website != null) 'website': website,
       'notif_job_alerts': notifJobAlerts,
       'notif_messages': notifMessages,
       'notif_sound': notifSound,

@@ -66,6 +66,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     PresenceService.locationNotifier.addListener(_onLocationUpdated);
     _unreadChatTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       _refreshUnreadChatCount();
+      if (mounted && _liveWorks.any((c) => !c.isVisiblePublicly)) {
+        setState(() {
+          _liveWorks.removeWhere((c) => !c.isVisiblePublicly);
+        });
+      }
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -90,6 +95,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _refreshUnreadChatCount();
+      if (mounted && _hasLoadedInitialHome) {
+        _refreshHomeFeedInBackground();
+      }
       ChatNotificationService.checkForNewMessages();
       ChatNotificationService.consumePendingNotificationNavigation();
       PresenceService.ensureDeviceGpsEnabled(context: context).then((enabled) {
@@ -425,7 +433,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   List<LiveWorkCardModel> get _displayedLiveWorks {
-    List<LiveWorkCardModel> list = List.from(_liveWorks);
+    List<LiveWorkCardModel> list = _liveWorks.where((c) => c.isVisiblePublicly).toList();
     if (_selectedCategory != null) {
       list = list.where((c) => c.category?.id == _selectedCategory!.id).toList();
     }
@@ -1214,7 +1222,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           const SizedBox(width: 3),
                           Expanded(
                             child: Text(
-                              '${item.location ?? item.user?.location ?? PresenceService.currentPlaceName} • ${item.getTrFormattedDistance(context, PresenceService.currentLatitude, PresenceService.currentLongitude)}',
+                              item.getTrLocationSummary(context, PresenceService.currentLatitude, PresenceService.currentLongitude),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(

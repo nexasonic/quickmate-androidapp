@@ -48,6 +48,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   bool _isBlocked = false;
   bool _blockedByMe = false;
   int? _blockedById;
+  bool _allowsMessages = true;
   bool _isActionInProgress = false;
 
   @override
@@ -94,13 +95,15 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     _isBlocked = status.isBlocked;
     _blockedByMe = status.blockedByMe;
     _blockedById = status.blockedById;
+    _allowsMessages = status.allowsMessages;
   }
 
   bool _blockStatusDiffers(ChatBlockStatus? status) {
     if (status == null) return false;
     return status.isBlocked != _isBlocked ||
         status.blockedByMe != _blockedByMe ||
-        status.blockedById != _blockedById;
+        status.blockedById != _blockedById ||
+        status.allowsMessages != _allowsMessages;
   }
 
   Future<void> _pollNewMessages() async {
@@ -166,8 +169,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       }
     }
 
-    if (startResult != null && startResult.conversationId != null) {
-      _applyBlockStatus(startResult.blockStatus);
+    if (startResult != null) {
+      if (startResult.conversationId != null) {
+        _applyBlockStatus(startResult.blockStatus);
+      } else if (!startResult.allowsMessages) {
+        _allowsMessages = false;
+      }
     }
 
     if (_conversationId != null) {
@@ -209,19 +216,24 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
-    if (text.isEmpty || _isSending || _isBlocked) return;
+    if (text.isEmpty || _isSending || _isBlocked || !_allowsMessages) return;
 
     if (_conversationId == null && widget.targetUserId != null) {
       final startResult = await ChatService.startConversationWithStatus(widget.targetUserId!);
       _conversationId = startResult.conversationId;
-      if (mounted && _conversationId != null) {
-        _applyBlockStatus(startResult.blockStatus);
+      if (mounted) {
+        if (_conversationId != null) {
+          _applyBlockStatus(startResult.blockStatus);
+        } else if (!startResult.allowsMessages) {
+          setState(() => _allowsMessages = false);
+          return;
+        }
       }
     }
 
     if (!mounted) return;
 
-    if (_isBlocked) {
+    if (_isBlocked || !_allowsMessages) {
       setState(() {});
       return;
     }
@@ -430,12 +442,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       if (response.success && response.data != null && mounted) {
         final profile = response.data['profile'] as Map<String, dynamic>? ?? {};
         final isOnline = profile['is_online'] == true || response.data['is_online'] == true;
+        final allowMsg = response.data['allow_messages'] != false && response.data['allow_messages'] != 0;
         final lastSeen = profile['last_seen_human']?.toString() ??
             profile['last_seen']?.toString() ??
             response.data['last_seen_human']?.toString();
 
         setState(() {
           _isUserOnline = isOnline;
+          _allowsMessages = allowMsg;
           if (lastSeen != null && lastSeen.isNotEmpty) {
             _lastSeenText = lastSeen;
           }
@@ -1146,6 +1160,39 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   Widget _buildInputBar() {
     final primaryDark = AppTheme.primary(context);
     final name = widget.chatData['name']?.toString() ?? context.tr('user_fallback');
+
+    if (!_allowsMessages) {
+      final isDark = AppTheme.isDark(context);
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF451A03) : const Color(0xFFFFFBEB),
+          border: const Border(
+            top: BorderSide(color: Color(0xFFFCD34D)),
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Row(
+            children: [
+              const Icon(Icons.comments_disabled_rounded, size: 18, color: Color(0xFFD97706)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  context.trParams('user_messages_disabled', {'name': name}),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     if (_isBlocked) {
       final isDark = AppTheme.isDark(context);

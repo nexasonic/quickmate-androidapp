@@ -16,6 +16,10 @@ class StorageService {
   static const String _notifVibrateKey = 'notif_vibrate';
   static const String _notifPromotionsKey = 'notif_promotions';
   static const String _privacyShowLocationKey = 'privacy_show_location';
+  static const String _privacyShowPhoneKey = 'privacy_show_phone';
+  static const String _privacyShowWhatsappKey = 'privacy_show_whatsapp';
+  static const String _privacyShowSocialLinksKey = 'privacy_show_social_links';
+  static const String _privacyAllowMessagesKey = 'privacy_allow_messages';
   static const String _bgLocationDisclosureShownKey = 'bg_location_disclosure_shown';
   static const String _notifiedChatFingerprintsKey = 'notified_chat_fingerprints';
 
@@ -135,6 +139,42 @@ class StorageService {
 
   static bool getPrivacyShowLocation() {
     return _prefs?.getBool(_privacyShowLocationKey) ?? true;
+  }
+
+  static Future<bool> savePrivacyShowPhone(bool value) async {
+    await init();
+    return await _prefs!.setBool(_privacyShowPhoneKey, value);
+  }
+
+  static bool getPrivacyShowPhone() {
+    return _prefs?.getBool(_privacyShowPhoneKey) ?? false;
+  }
+
+  static Future<bool> savePrivacyShowWhatsapp(bool value) async {
+    await init();
+    return await _prefs!.setBool(_privacyShowWhatsappKey, value);
+  }
+
+  static bool getPrivacyShowWhatsapp() {
+    return _prefs?.getBool(_privacyShowWhatsappKey) ?? false;
+  }
+
+  static Future<bool> savePrivacyShowSocialLinks(bool value) async {
+    await init();
+    return await _prefs!.setBool(_privacyShowSocialLinksKey, value);
+  }
+
+  static bool getPrivacyShowSocialLinks() {
+    return _prefs?.getBool(_privacyShowSocialLinksKey) ?? true;
+  }
+
+  static Future<bool> savePrivacyAllowMessages(bool value) async {
+    await init();
+    return await _prefs!.setBool(_privacyAllowMessagesKey, value);
+  }
+
+  static bool getPrivacyAllowMessages() {
+    return _prefs?.getBool(_privacyAllowMessagesKey) ?? true;
   }
 
   static Future<bool> saveBackgroundLocationDisclosureShown(bool value) async {

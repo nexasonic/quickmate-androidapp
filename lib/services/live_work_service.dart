@@ -66,7 +66,10 @@ class LiveWorkService {
 
     if (response.success && response.data != null) {
       final List list = response.data is List ? response.data : (response.data['data'] ?? []);
-      final cards = list.map((item) => LiveWorkCardModel.fromJson(item as Map<String, dynamic>)).toList();
+      final cards = list
+          .map((item) => LiveWorkCardModel.fromJson(item as Map<String, dynamic>))
+          .where((card) => card.isVisiblePublicly)
+          .toList();
 
       final meta = response.meta ?? (response.data is Map ? response.data['meta'] : null);
       final currentPage = meta?['current_page'] is int ? meta['current_page'] as int : page;
@@ -114,17 +117,26 @@ class LiveWorkService {
     return paginated.cards;
   }
 
-  /// Fetch full details of a specific card by type and ID.
-  static Future<LiveWorkCardModel?> fetchLiveWorkDetails(int id, {String cardType = 'live-work'}) async {
+  /// Fetch full details of a specific card by type and ID, along with not-found / expired status.
+  static Future<({LiveWorkCardModel? card, bool notFound})> fetchCardDetailWithStatus(
+    int id, {
+    String cardType = 'live-work',
+  }) async {
     final url = ApiConfig.cardDetail(cardType, id);
     final response = await ApiService.get(url, withAuth: true);
     if (response.success && response.data != null) {
       final map = response.data is Map<String, dynamic> ? response.data : null;
       if (map != null) {
-        return LiveWorkCardModel.fromJson(map);
+        return (card: LiveWorkCardModel.fromJson(map), notFound: false);
       }
     }
-    return null;
+    return (card: null, notFound: response.statusCode == 404);
+  }
+
+  /// Fetch full details of a specific card by type and ID.
+  static Future<LiveWorkCardModel?> fetchLiveWorkDetails(int id, {String cardType = 'live-work'}) async {
+    final result = await fetchCardDetailWithStatus(id, cardType: cardType);
+    return result.card;
   }
 
   /// Fetch aggregated home feed for Live Works and categories.
@@ -150,7 +162,10 @@ class LiveWorkService {
       final data = response.data as Map<String, dynamic>;
 
       final List liveWorksList = data['live_works'] ?? [];
-      final liveWorks = liveWorksList.map((item) => LiveWorkCardModel.fromJson(item as Map<String, dynamic>)).toList();
+      final liveWorks = liveWorksList
+          .map((item) => LiveWorkCardModel.fromJson(item as Map<String, dynamic>))
+          .where((card) => card.isVisiblePublicly)
+          .toList();
 
       final List categoriesList = data['categories'] ?? [];
       final categories = categoriesList.map((item) => CategoryModel.fromJson(item as Map<String, dynamic>)).toList();

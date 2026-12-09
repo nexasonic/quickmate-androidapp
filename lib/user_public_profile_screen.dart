@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'chat_detail_screen.dart';
 import 'core/api_config.dart';
 import 'core/app_dialogs.dart';
@@ -12,14 +13,19 @@ import 'screens/card_reviews_screen.dart';
 import 'services/auth_service.dart';
 import 'services/live_work_service.dart';
 import 'services/presence_service.dart';
+import 'services/profile_service.dart';
 import 'widgets/user_avatar.dart';
 
 class UserPublicProfileScreen extends StatefulWidget {
   final UserModel user;
+  final String? cardType;
+  final int? cardId;
 
   const UserPublicProfileScreen({
     super.key,
     required this.user,
+    this.cardType,
+    this.cardId,
   });
 
   @override
@@ -28,11 +34,21 @@ class UserPublicProfileScreen extends StatefulWidget {
 
 class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
   bool _isLoading = true;
+  bool _isUnavailable = false;
   Map<String, dynamic>? _fullProfile;
 
   List<dynamic> _skills = [];
   List<dynamic> _experiences = [];
   List<dynamic> _educations = [];
+
+  static const List<MapEntry<String, String>> _reportReasons = [
+    MapEntry('spam', 'report_reason_spam'),
+    MapEntry('fraud_scam', 'report_reason_fraud_scam'),
+    MapEntry('harassment', 'report_reason_harassment'),
+    MapEntry('fake_profile', 'report_reason_fake_profile'),
+    MapEntry('inappropriate_content', 'report_reason_inappropriate'),
+    MapEntry('other', 'report_reason_other'),
+  ];
 
   @override
   void initState() {
@@ -43,6 +59,7 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
   Future<void> _fetchPublicProfile() async {
     setState(() {
       _isLoading = true;
+      _isUnavailable = false;
     });
 
     final url = '${ApiConfig.baseUrl}/users/${widget.user.id}/profile';
@@ -57,12 +74,75 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
         _skills = data['skills'] is List ? data['skills'] : [];
         _experiences = data['experiences'] is List ? data['experiences'] : [];
         _educations = data['educations'] is List ? data['educations'] : [];
+        _isUnavailable = false;
         _isLoading = false;
       });
     } else {
       setState(() {
+        _isUnavailable = response.statusCode == 404;
         _isLoading = false;
       });
+    }
+  }
+
+  void _handleReportUserTap() {
+    if (!AuthService.isLoggedIn()) {
+      AppDialogs.showLoginRequiredModal(
+        context,
+        message: context.tr('login_required_report_user'),
+        onLoginSuccess: () {
+          if (mounted) {
+            _handleReportUserTap();
+          }
+        },
+      );
+      return;
+    }
+
+    final currentUser = AuthService.getStoredUser();
+    if (currentUser != null && currentUser.id == widget.user.id) {
+      AppDialogs.showToastModal(
+        context,
+        message: context.tr('cannot_report_own_profile'),
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+        iconBgColor: const Color(0xFFFEE2E2),
+      );
+      return;
+    }
+
+    _showReportUserDialog();
+  }
+
+  Future<void> _showReportUserDialog() async {
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (_) => _ReportUserDialog(
+        userId: widget.user.id,
+        displayName: _fullProfile?['name']?.toString() ?? widget.user.name,
+        cardType: widget.cardType,
+        cardId: widget.cardId,
+        reasons: _reportReasons,
+      ),
+    );
+
+    if (!mounted || result == null) return;
+
+    if (result['status'] == 'success') {
+      final message = result['message'] ?? '';
+      AppDialogs.showSuccessModal(
+        context,
+        title: context.tr('report_submitted_title'),
+        message: message.isNotEmpty ? message : context.tr('report_submitted_msg'),
+      );
+    } else if (result['status'] == 'unauthenticated') {
+      AppDialogs.showLoginRequiredModal(
+        context,
+        message: context.tr('login_required_report_user'),
+        onLoginSuccess: () {
+          if (mounted) _handleReportUserTap();
+        },
+      );
     }
   }
 
@@ -94,7 +174,25 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
 
     final userName = _fullProfile?['name']?.toString() ?? widget.user.name;
     final userEmail = _fullProfile?['email']?.toString() ?? widget.user.email ?? context.tr('not_provided');
-    final userPhone = _fullProfile?['phone']?.toString() ?? widget.user.phone ?? context.tr('not_provided');
+    final bool showLocation = _fullProfile != null
+        ? (_fullProfile!['show_location'] != false && _fullProfile!['show_location'] != 0 && profileData['show_location'] != false && profileData['show_location'] != 0)
+        : widget.user.showLocation;
+    final bool showPhone = _fullProfile != null
+        ? (_fullProfile!['show_phone'] == true || _fullProfile!['show_phone'] == 1)
+        : widget.user.showPhone;
+    final bool showWhatsapp = _fullProfile != null
+        ? (_fullProfile!['show_whatsapp'] == true || _fullProfile!['show_whatsapp'] == 1)
+        : widget.user.showWhatsapp;
+    final bool showSocialLinks = _fullProfile != null
+        ? (_fullProfile!['show_social_links'] != false && _fullProfile!['show_social_links'] != 0)
+        : widget.user.showSocialLinks;
+    final bool allowMessages = _fullProfile != null
+        ? (_fullProfile!['allow_messages'] != false && _fullProfile!['allow_messages'] != 0)
+        : widget.user.allowMessages;
+    final rawPhone = _fullProfile != null ? _fullProfile!['phone']?.toString() : (showPhone ? widget.user.phone : null);
+    final userPhone = (showPhone && rawPhone != null && rawPhone.trim().isNotEmpty && rawPhone.trim().toLowerCase() != 'null')
+        ? rawPhone.trim()
+        : '';
     final accountType = _fullProfile?['account_type']?.toString().toUpperCase() ?? widget.user.accountType?.toUpperCase() ?? context.tr('member');
     final isVerified = _fullProfile?['is_verified'] == true || widget.user.isVerified;
     final avatarUrl = profileData['avatar_url']?.toString() ?? widget.user.avatarUrl;
@@ -102,7 +200,9 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
 
     final headline = profileData['headline']?.toString() ?? context.tr('service_provider');
     final tagline = profileData['tagline']?.toString() ?? context.tr('any_work');
-    final location = profileData['location']?.toString() ?? widget.user.location ?? PresenceService.currentPlaceName;
+    final location = showLocation
+        ? (profileData['location']?.toString() ?? widget.user.location ?? PresenceService.currentPlaceName)
+        : context.tr('location_hidden');
     final bio = profileData['bio']?.toString() ?? context.tr('working_professional');
     final rawGender = profileData['gender']?.toString().toLowerCase() ?? 'male';
     final gender = _getTranslatedGender(rawGender).toUpperCase();
@@ -117,6 +217,8 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
 
     final isOnline = profileData['is_online'] == true || widget.user.isOnline;
     final lastSeenHuman = translateLastSeenHuman(context, profileData['last_seen_human']?.toString());
+    final currentUser = AuthService.getStoredUser();
+    final isOwnProfile = currentUser != null && currentUser.id == widget.user.id;
 
     return Scaffold(
       backgroundColor: AppTheme.background(context),
@@ -131,10 +233,71 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
           context.tr('user_profile'),
           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
+        actions: [
+          if (!isOwnProfile && !_isUnavailable)
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
+              color: AppTheme.surface(context),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: AppTheme.border(context)),
+              ),
+              onSelected: (value) {
+                if (value == 'report') {
+                  _handleReportUserTap();
+                }
+              },
+              itemBuilder: (menuContext) => [
+                PopupMenuItem<String>(
+                  value: 'report',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.flag_outlined, size: 19, color: Color(0xFFDC2626)),
+                      const SizedBox(width: 10),
+                      Text(
+                        menuContext.tr('report_this_user'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFDC2626),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: primaryDark))
-          : RefreshIndicator(
+          : _isUnavailable
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.person_off_rounded, size: 52, color: AppTheme.textSecondary(context)),
+                        const SizedBox(height: 12),
+                        Text(
+                          context.tr('user_unavailable_title'),
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textPrimary(context),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          context.tr('user_unavailable_msg'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 13, color: AppTheme.textSecondary(context)),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : RefreshIndicator(
               onRefresh: _fetchPublicProfile,
               color: primaryDark,
               child: SingleChildScrollView(
@@ -204,6 +367,9 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
                     primaryDark: primaryDark,
                     email: userEmail,
                     phone: userPhone,
+                    showPhone: showPhone,
+                    showWhatsapp: showWhatsapp,
+                    showSocialLinks: showSocialLinks,
                     profileData: profileData,
                   ),
                   const SizedBox(height: 16),
@@ -216,39 +382,72 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
                   _buildUserReviewsSection(rating, reviewsCount),
                   const SizedBox(height: 24),
 
-                  // Start Chat Button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => ChatDetailScreen(
-                              targetUserId: widget.user.id,
-                              chatData: {
-                                'id': widget.user.id.toString(),
-                                'name': userName,
-                                'subtitle': headline,
-                                'avatar': avatarUrl ?? '',
-                                'isOnline': widget.user.isOnline,
-                              },
+                  // Action Buttons Row (Call + Chat Now)
+                  Row(
+                    children: [
+                      if (userPhone.isNotEmpty) ...[
+                        Expanded(
+                          child: SizedBox(
+                            height: 52,
+                            child: ElevatedButton.icon(
+                              onPressed: () => _launchExternal('tel:$userPhone'),
+                              icon: const Icon(Icons.call_rounded, color: Colors.white),
+                              label: Text(
+                                context.tr('call_now'),
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF0284C7),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+                              ),
                             ),
                           ),
-                        );
-                      },
-                      icon: const Icon(Icons.chat_bubble_rounded, color: Colors.white),
-                      label: Text(
-                        context.tr('chat_now'),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
+                        child: SizedBox(
+                          height: 52,
+                          child: ElevatedButton.icon(
+                            onPressed: allowMessages
+                                ? () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => ChatDetailScreen(
+                                          targetUserId: widget.user.id,
+                                          chatData: {
+                                            'id': widget.user.id.toString(),
+                                            'name': userName,
+                                            'subtitle': headline,
+                                            'avatar': avatarUrl ?? '',
+                                            'isOnline': widget.user.isOnline,
+                                          },
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                : null,
+                            icon: Icon(
+                              allowMessages ? Icons.chat_bubble_rounded : Icons.comments_disabled_rounded,
+                              color: Colors.white,
+                            ),
+                            label: Text(
+                              allowMessages ? context.tr('chat_now') : context.tr('messages_off'),
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primaryDark,
+                              disabledBackgroundColor: Colors.grey.shade400,
+                              disabledForegroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+                            ),
+                          ),
+                        ),
                       ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryDark,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-                      ),
-                    ),
+                    ],
                   ),
                   const SizedBox(height: 30),
                 ],
@@ -1765,12 +1964,35 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
     );
   }
 
+  Future<void> _launchExternal(String rawUri) async {
+    final normalized = rawUri.trim();
+    if (normalized.isEmpty) return;
+    final uri = Uri.tryParse(normalized);
+    if (uri == null) return;
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      try {
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
+      } catch (_) {}
+    }
+  }
+
   Widget _buildContactCard({
     required Color primaryDark,
     required String email,
     required String phone,
+    required bool showPhone,
+    required bool showWhatsapp,
+    required bool showSocialLinks,
     required Map<String, dynamic> profileData,
   }) {
+    final whatsapp = profileData['whatsapp']?.toString().trim() ?? '';
+    final website = profileData['website']?.toString().trim() ?? '';
+    final linkedin = profileData['linkedin']?.toString().trim() ?? '';
+    final instagram = profileData['instagram']?.toString().trim() ?? '';
+    final whatsappDigits = whatsapp.replaceAll(RegExp(r'[^0-9]'), '');
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1784,25 +2006,84 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
           Text(context.tr('contact_information'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context))),
           const SizedBox(height: 12),
           _buildContactRow(Icons.email_outlined, context.tr('email_address'), email),
-          const SizedBox(height: 10),
-          _buildContactRow(Icons.phone_outlined, context.tr('phone_number'), phone),
-          if (profileData['whatsapp'] != null && profileData['whatsapp'].toString().isNotEmpty) ...[
+          if (showPhone && phone.isNotEmpty) ...[
             const SizedBox(height: 10),
-            _buildContactRow(Icons.chat_outlined, context.tr('whatsapp'), profileData['whatsapp'].toString()),
+            _buildContactRow(
+              Icons.phone_outlined,
+              context.tr('phone_number'),
+              phone,
+              onTap: () => _launchExternal('tel:$phone'),
+              trailing: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0284C7),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.call_rounded, size: 13, color: Colors.white),
+                    const SizedBox(width: 4),
+                    Text(
+                      context.tr('call_now'),
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
-          if (profileData['website'] != null && profileData['website'].toString().isNotEmpty) ...[
+          if (showWhatsapp && whatsapp.isNotEmpty && whatsapp.toLowerCase() != 'null') ...[
             const SizedBox(height: 10),
-            _buildContactRow(Icons.language_outlined, context.tr('website'), profileData['website'].toString()),
+            _buildContactRow(
+              Icons.chat_outlined,
+              context.tr('whatsapp'),
+              whatsapp,
+              onTap: whatsappDigits.isNotEmpty ? () => _launchExternal('https://wa.me/$whatsappDigits') : null,
+            ),
+          ],
+          if (showSocialLinks && website.isNotEmpty && website.toLowerCase() != 'null') ...[
+            const SizedBox(height: 10),
+            _buildContactRow(
+              Icons.language_outlined,
+              context.tr('website'),
+              website,
+              onTap: () => _launchExternal(website.startsWith('http') ? website : 'https://$website'),
+            ),
+          ],
+          if (showSocialLinks && linkedin.isNotEmpty && linkedin.toLowerCase() != 'null') ...[
+            const SizedBox(height: 10),
+            _buildContactRow(
+              Icons.business_center_outlined,
+              'LinkedIn',
+              linkedin,
+              onTap: () => _launchExternal(linkedin.startsWith('http') ? linkedin : 'https://$linkedin'),
+            ),
+          ],
+          if (showSocialLinks && instagram.isNotEmpty && instagram.toLowerCase() != 'null') ...[
+            const SizedBox(height: 10),
+            _buildContactRow(
+              Icons.camera_alt_outlined,
+              'Instagram',
+              instagram,
+              onTap: () => _launchExternal(instagram.startsWith('http') ? instagram : 'https://instagram.com/${instagram.replaceAll('@', '')}'),
+            ),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildContactRow(IconData icon, String label, String value) {
+  Widget _buildContactRow(
+    IconData icon,
+    String label,
+    String value, {
+    VoidCallback? onTap,
+    Widget? trailing,
+  }) {
     final primaryDark = AppTheme.primary(context);
 
-    return Row(
+    final row = Row(
       children: [
         Container(
           padding: const EdgeInsets.all(8),
@@ -1821,6 +2102,290 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
               Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context))),
             ],
           ),
+        ),
+        if (trailing != null) ...[
+          const SizedBox(width: 8),
+          trailing,
+        ],
+      ],
+    );
+
+    if (onTap == null) return row;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: row,
+    );
+  }
+}
+
+class _ReportUserDialog extends StatefulWidget {
+  final int userId;
+  final String displayName;
+  final String? cardType;
+  final int? cardId;
+  final List<MapEntry<String, String>> reasons;
+
+  const _ReportUserDialog({
+    required this.userId,
+    required this.displayName,
+    required this.reasons,
+    this.cardType,
+    this.cardId,
+  });
+
+  @override
+  State<_ReportUserDialog> createState() => _ReportUserDialogState();
+}
+
+class _ReportUserDialogState extends State<_ReportUserDialog> {
+  late String _selectedReason;
+  late final TextEditingController _descriptionController;
+  bool _isSubmitting = false;
+  String? _inlineError;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedReason = widget.reasons.first.key;
+    _descriptionController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final desc = _descriptionController.text.trim();
+    if (desc.length < 10) {
+      setState(() {
+        _inlineError = context.tr('report_description_min_error');
+      });
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+      _inlineError = null;
+    });
+
+    final response = await ProfileService.reportUser(
+      userId: widget.userId,
+      reason: _selectedReason,
+      description: desc,
+      cardType: widget.cardType,
+      cardId: widget.cardId,
+    );
+
+    if (!mounted) return;
+
+    if (response.success) {
+      Navigator.of(context).pop({
+        'status': 'success',
+        'message': response.message,
+      });
+      return;
+    }
+
+    if (response.statusCode == 401) {
+      Navigator.of(context).pop({'status': 'unauthenticated'});
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = false;
+      _inlineError = response.message.isNotEmpty
+          ? response.message
+          : context.tr('request_failed_code');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = AppTheme.isDark(context);
+    final surfaceColor = AppTheme.surface(context);
+    final borderColor = AppTheme.border(context);
+    final textPrimary = AppTheme.textPrimary(context);
+    final textSecondary = AppTheme.textSecondary(context);
+    final inputFill = AppTheme.inputFill(context);
+
+    return AlertDialog(
+      backgroundColor: surfaceColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: borderColor),
+      ),
+      titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+      contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+      actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFDC2626).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.flag_outlined, color: Color(0xFFDC2626), size: 20),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              context.trParams('report_user_title', {'name': widget.displayName}),
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: textPrimary,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_inlineError != null && _inlineError!.isNotEmpty) ...[
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.45) : const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isDark ? const Color(0xFFEF4444).withValues(alpha: 0.5) : const Color(0xFFFECACA),
+                  ),
+                ),
+                child: Text(
+                  _inlineError!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C),
+                  ),
+                ),
+              ),
+            ],
+            Text(
+              context.tr('report_reason_label'),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: textSecondary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            DropdownButtonFormField<String>(
+              initialValue: _selectedReason,
+              dropdownColor: surfaceColor,
+              isExpanded: true,
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: inputFill,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: borderColor),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: borderColor),
+                ),
+              ),
+              items: widget.reasons
+                  .map(
+                    (entry) => DropdownMenuItem<String>(
+                      value: entry.key,
+                      child: Text(
+                        context.tr(entry.value),
+                        style: TextStyle(fontSize: 13, color: textPrimary),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: _isSubmitting
+                  ? null
+                  : (val) {
+                      if (val != null) {
+                        setState(() {
+                          _selectedReason = val;
+                          _inlineError = null;
+                        });
+                      }
+                    },
+            ),
+            const SizedBox(height: 14),
+            Text(
+              context.tr('report_description_label'),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: textSecondary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _descriptionController,
+              enabled: !_isSubmitting,
+              maxLines: 4,
+              maxLength: 2000,
+              style: TextStyle(fontSize: 13, color: textPrimary),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: inputFill,
+                hintText: context.tr('report_description_hint'),
+                hintStyle: TextStyle(fontSize: 12, color: textSecondary),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: borderColor),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: borderColor),
+                ),
+              ),
+              onChanged: (_) {
+                if (_inlineError != null) {
+                  setState(() => _inlineError = null);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
+          child: Text(
+            context.tr('cancel'),
+            style: TextStyle(color: textSecondary, fontWeight: FontWeight.w600),
+          ),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFFDC2626),
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          ),
+          onPressed: _isSubmitting ? null : _submit,
+          child: _isSubmitting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                )
+              : Text(
+                  context.tr('submit_report'),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                ),
         ),
       ],
     );

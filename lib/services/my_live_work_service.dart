@@ -4,6 +4,16 @@ import '../core/api_service.dart';
 import '../models/live_work_card_model.dart';
 
 class MyLiveWorkService {
+  /// Parse and clamp Live Work validity hours to the 1..24 hour maximum.
+  static int? _parseClampedHours(String? expiryTime) {
+    if (expiryTime == null || expiryTime.trim().isEmpty) return null;
+    final match = RegExp(r'(\d+)').firstMatch(expiryTime);
+    if (match == null) return 24;
+    final parsed = int.tryParse(match.group(1) ?? '');
+    if (parsed == null || parsed <= 0) return 24;
+    return parsed.clamp(1, 24);
+  }
+
   /// Fetch all Live Work cards owned by the authenticated user.
   static Future<List<LiveWorkCardModel>> fetchMyLiveWorkCards() async {
     final response = await ApiService.get(ApiConfig.myLiveWorks);
@@ -28,6 +38,11 @@ class MyLiveWorkService {
     List<File>? images,
     int? mainImageIdx,
   }) async {
+    final clampedHours = _parseClampedHours(expiryTime);
+    final normalizedAvailability = clampedHours != null
+        ? '$clampedHours ${clampedHours == 1 ? 'hour' : 'hours'}'
+        : null;
+
     final Map<String, dynamic> jsonBody = {
       'title': title,
       'category_id': ?categoryId,
@@ -35,7 +50,9 @@ class MyLiveWorkService {
       'price': ?price,
       'price_type': ?priceType,
       'location': ?location,
-      'expiry_time': ?expiryTime,
+      'expiry_time': ?normalizedAvailability,
+      'availability': ?normalizedAvailability,
+      'expiry_hours': ?clampedHours,
       if (tags != null && tags.isNotEmpty) 'tags': tags.join(','),
       'main_image_idx': ?mainImageIdx,
     };
@@ -75,6 +92,11 @@ class MyLiveWorkService {
     int? mainImageId,
     List<int>? removeImageIds,
   }) async {
+    final clampedHours = _parseClampedHours(expiryTime);
+    final normalizedAvailability = clampedHours != null
+        ? '$clampedHours ${clampedHours == 1 ? 'hour' : 'hours'}'
+        : null;
+
     final Map<String, dynamic> jsonBody = {
       'title': title,
       'category_id': ?categoryId,
@@ -82,7 +104,9 @@ class MyLiveWorkService {
       'price': ?price,
       'price_type': ?priceType,
       'location': ?location,
-      'expiry_time': ?expiryTime,
+      'expiry_time': ?normalizedAvailability,
+      'availability': ?normalizedAvailability,
+      'expiry_hours': ?clampedHours,
       if (tags != null && tags.isNotEmpty) 'tags': tags.join(','),
       'main_image_idx': ?mainImageIdx,
       'main_image_id': ?mainImageId,
@@ -119,43 +143,34 @@ class MyLiveWorkService {
     }
   }
 
-  /// Toggle Live Work card status (Active <-> Paused) and reset expiration if activating.
+  /// Toggle Live Work card status (Active <-> Paused) and let backend renew expiry when activating.
   static Future<ApiResponse> toggleCardStatus(int id, {bool? currentIsActive}) async {
     final bool isCurrentlyActive = currentIsActive ?? true;
     final nextStatus = isCurrentlyActive ? 'paused' : 'active';
     final nextStatusCode = isCurrentlyActive ? 2 : 1;
 
-    final now = DateTime.now();
-    final newExpiryDate = now.add(const Duration(hours: 24));
-    final newExpiryFormatted = "${newExpiryDate.year}-${newExpiryDate.month.toString().padLeft(2, '0')}-${newExpiryDate.day.toString().padLeft(2, '0')} ${newExpiryDate.hour.toString().padLeft(2, '0')}:${newExpiryDate.minute.toString().padLeft(2, '0')}:${newExpiryDate.second.toString().padLeft(2, '0')}";
-
     final body = <String, dynamic>{
-      'status': nextStatusCode,
+      'status': nextStatus,
       'status_code': nextStatusCode,
       'status_name': nextStatus,
       'is_active': isCurrentlyActive ? 0 : 1,
-      if (!isCurrentlyActive) 'expires_at': newExpiryFormatted,
-      if (!isCurrentlyActive) 'expiry_time': '24 hours',
     };
 
-    // 1. Try PUT directly on card endpoint to update MySQL columns
-    var response = await ApiService.put(
-      ApiConfig.updateLiveWork(id),
+    var response = await ApiService.patch(
+      ApiConfig.toggleLiveWorkStatus(id),
       body: body,
     );
 
     if (!response.success) {
-      // 2. Try PATCH on status endpoint
-      response = await ApiService.patch(
+      response = await ApiService.post(
         ApiConfig.toggleLiveWorkStatus(id),
         body: body,
       );
     }
 
     if (!response.success) {
-      // 3. Try POST on status endpoint
-      response = await ApiService.post(
-        ApiConfig.toggleLiveWorkStatus(id),
+      response = await ApiService.put(
+        ApiConfig.updateLiveWork(id),
         body: body,
       );
     }
@@ -163,41 +178,23 @@ class MyLiveWorkService {
     return response;
   }
 
-  /// Bump / Repost Live Work card: sets status=1 (Active) and extends expires_at by +24 hours.
+  /// Bump / Repost Live Work card: sets status=1 (Active) and resets expiration on server.
   static Future<ApiResponse> bumpCard(int id, {String? expiryTime}) async {
-    final now = DateTime.now();
-    final newExpiryDate = now.add(const Duration(hours: 24));
-    final newExpiryFormatted = "${newExpiryDate.year}-${newExpiryDate.month.toString().padLeft(2, '0')}-${newExpiryDate.day.toString().padLeft(2, '0')} ${newExpiryDate.hour.toString().padLeft(2, '0')}:${newExpiryDate.minute.toString().padLeft(2, '0')}:${newExpiryDate.second.toString().padLeft(2, '0')}";
-
+    final clampedHours = _parseClampedHours(expiryTime);
     final body = <String, dynamic>{
-      'status': 1,
-      'status_code': 1,
-      'status_name': 'active',
-      'is_active': 1,
-      'expiry_time': expiryTime ?? '24 hours',
-      'expires_at': newExpiryFormatted,
-      'updated_at': now.toIso8601String(),
+      'expiry_hours': ?clampedHours,
+      if (clampedHours != null) 'availability': '$clampedHours ${clampedHours == 1 ? 'hour' : 'hours'}',
     };
 
-    // 1. Try PUT update on primary card endpoint to update status=1 & expires_at in MySQL
-    var response = await ApiService.put(
-      ApiConfig.updateLiveWork(id),
+    var response = await ApiService.post(
+      ApiConfig.bumpLiveWork(id),
       body: body,
     );
 
     if (!response.success) {
-      // 2. Try POST /my-cards/live-work/{id}/repost
-      response = await ApiService.post(
-        '${ApiConfig.baseUrl}/my-cards/live-work/$id/repost',
-        body: body,
-      );
-    }
-
-    if (!response.success) {
-      // 3. Try POST /my-cards/live-work/{id}/bump
-      response = await ApiService.post(
-        ApiConfig.bumpLiveWork(id),
-        body: body,
+      response = await ApiService.patch(
+        ApiConfig.toggleLiveWorkStatus(id),
+        body: {'status': 'active'},
       );
     }
 

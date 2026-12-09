@@ -165,6 +165,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
     }
 
     final primaryDark = AppTheme.primary(context);
+    final visibleSavedCards = _savedCards.where((c) => c.isVisiblePublicly).toList();
 
     return Scaffold(
       backgroundColor: AppTheme.background(context),
@@ -183,7 +184,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
             ),
             Text(
-              '${_savedCards.length} ${context.tr('saved_cards')}',
+              '${visibleSavedCards.length} ${context.tr('saved_cards')}',
               style: const TextStyle(color: Colors.white70, fontSize: 11),
             ),
           ],
@@ -200,13 +201,13 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
         color: primaryDark,
         child: _isLoading
             ? Center(child: CircularProgressIndicator(color: primaryDark))
-            : _savedCards.isEmpty
+            : visibleSavedCards.isEmpty
                 ? _buildEmptyState()
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
-                    itemCount: _savedCards.length,
+                    itemCount: visibleSavedCards.length,
                     itemBuilder: (context, index) {
-                      final card = _savedCards[index];
+                      final card = visibleSavedCards[index];
                       return _buildInformativeSavedCardItem(card);
                     },
                   ),
@@ -498,11 +499,14 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                 child: SizedBox(
                   height: 36,
                   child: ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
+                    onPressed: () async {
+                      await Navigator.push(
                         context,
                         MaterialPageRoute(builder: (context) => CardDetailScreen(card: card)),
                       );
+                      if (mounted) {
+                        _fetchSavedCards();
+                      }
                     },
                     icon: const Icon(Icons.visibility_outlined, size: 15, color: Colors.white),
                     label: Text(

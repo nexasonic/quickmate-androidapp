@@ -30,6 +30,9 @@ class MapPinModel {
   final String? userAvatar;
   final bool showLocation;
   final bool isCurrentUser;
+  final int status;
+  final String? expiresAt;
+  final bool isExpiredFlag;
 
   MapPinModel({
     required this.id,
@@ -46,7 +49,21 @@ class MapPinModel {
     this.userAvatar,
     this.showLocation = true,
     this.isCurrentUser = false,
+    this.status = 1,
+    this.expiresAt,
+    this.isExpiredFlag = false,
   });
+
+  bool get isExpired {
+    if (status == 3 || isExpiredFlag) return true;
+    if (expiresAt != null) {
+      final dt = DateTime.tryParse(expiresAt!);
+      if (dt != null && !DateTime.now().isBefore(dt)) return true;
+    }
+    return false;
+  }
+
+  bool get isVisiblePublicly => status == 1 && !isExpired;
 
   /// Expands `/map/cards` pin entries (including nested `cards[]`) into individual [MapPinModel]s.
   static List<MapPinModel> parsePinsList(List<dynamic> rawPins) {
@@ -78,11 +95,15 @@ class MapPinModel {
               'location': rawItem['location'],
           };
           final pin = MapPinModel.fromJson(merged);
-          deduped['${pin.type}_${pin.id}'] = pin;
+          if (pin.isVisiblePublicly) {
+            deduped['${pin.type}_${pin.id}'] = pin;
+          }
         }
       } else {
         final pin = MapPinModel.fromJson(rawItem);
-        deduped['${pin.type}_${pin.id}'] = pin;
+        if (pin.isVisiblePublicly) {
+          deduped['${pin.type}_${pin.id}'] = pin;
+        }
       }
     }
 
@@ -169,6 +190,11 @@ class MapPinModel {
       userAvatar: rawAvatar != null ? ApiConfig.fixImageUrl(rawAvatar) : null,
       showLocation: parsedShowLoc,
       isCurrentUser: json['is_current_user'] == true || json['is_current_user'] == 1,
+      status: json['status'] is int
+          ? json['status'] as int
+          : (int.tryParse(json['status']?.toString() ?? '1') ?? 1),
+      expiresAt: json['expires_at']?.toString(),
+      isExpiredFlag: json['is_expired'] == true || json['is_expired'] == 1,
     );
   }
 
@@ -202,6 +228,9 @@ class MapPinModel {
       userName: card.user?.name ?? AppLanguage.trCode('user_fallback'),
       userAvatar: card.user?.avatarUrl,
       showLocation: parsedShowLoc,
+      status: card.status,
+      expiresAt: card.expiresAt,
+      isExpiredFlag: card.isExpired,
     );
   }
 
@@ -296,11 +325,19 @@ class MapViewScreenState extends State<MapViewScreen> {
   double _currentZoom = 13.5;
 
   Timer? _cameraDebounceTimer;
+  Timer? _expiryPruneTimer;
 
   @override
   void initState() {
     super.initState();
     PresenceService.locationNotifier.addListener(_onLocationUpdated);
+    _expiryPruneTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted) return;
+      final hasExpiredPin = _pins.any((p) => !p.isVisiblePublicly);
+      if (hasExpiredPin) {
+        _fetchMapPins();
+      }
+    });
     _fetchMapPins();
   }
 
@@ -328,6 +365,7 @@ class MapViewScreenState extends State<MapViewScreen> {
   void dispose() {
     PresenceService.locationNotifier.removeListener(_onLocationUpdated);
     _cameraDebounceTimer?.cancel();
+    _expiryPruneTimer?.cancel();
     _mapController.dispose();
     super.dispose();
   }
@@ -523,6 +561,9 @@ class MapViewScreenState extends State<MapViewScreen> {
       latitude: pin.latitude,
       longitude: pin.longitude,
       distanceKm: pin.distanceKm,
+      status: pin.status,
+      expiresAt: pin.expiresAt,
+      isExpiredFlag: pin.isExpired,
       thumbnailUrl: pin.thumbnailUrl,
       images: pin.thumbnailUrl != null ? [pin.thumbnailUrl!] : [],
       user: initialOwner,

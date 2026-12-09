@@ -33,6 +33,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
   int _currentImageIndex = 0;
   bool _isAboutExpanded = true;
   bool _isLoadingDetails = true;
+  bool _isNotFoundOrExpired = false;
   final int _selectedNavIndex = 1; // Default to Discover active tab
 
   @override
@@ -62,13 +63,16 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
       });
     }
 
-    final updatedCard = await LiveWorkService.fetchLiveWorkDetails(_card.id, cardType: widget.cardType);
+    final result = await LiveWorkService.fetchCardDetailWithStatus(_card.id, cardType: widget.cardType);
 
     if (!mounted) return;
 
     setState(() {
-      if (updatedCard != null) {
-        _card = updatedCard;
+      if (result.card != null) {
+        _card = result.card!;
+        _isNotFoundOrExpired = _card.isExpired;
+      } else if (result.notFound || _card.isExpired) {
+        _isNotFoundOrExpired = true;
       }
       _isLoadingDetails = false;
     });
@@ -325,6 +329,10 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
   }
 
   Future<void> _openDirections() async {
+    if (_card.isLocationHidden) {
+      AppDialogs.showToastModal(context, message: context.tr('location_hidden'));
+      return;
+    }
     final String query;
     if (_card.latitude != null && _card.longitude != null) {
       query = '${_card.latitude},${_card.longitude}';
@@ -393,13 +401,14 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            icon: Icon(
-              _card.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-              color: _card.isFavorite ? Colors.redAccent : Colors.white,
+          if (!_card.isExpired && !_isNotFoundOrExpired)
+            IconButton(
+              icon: Icon(
+                _card.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                color: _card.isFavorite ? Colors.redAccent : Colors.white,
+              ),
+              onPressed: _toggleFavorite,
             ),
-            onPressed: _toggleFavorite,
-          ),
           IconButton(
             icon: const Icon(Icons.share_outlined, color: Colors.white),
             onPressed: () {
@@ -459,9 +468,11 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: _card.isActive
-                        ? (AppTheme.isDark(context) ? const Color(0xFF064E3B) : const Color(0xFFDCFCE7))
-                        : (AppTheme.isDark(context) ? const Color(0xFF78350F) : const Color(0xFFFEF3C7)),
+                    color: (_card.isExpired || _isNotFoundOrExpired)
+                        ? (AppTheme.isDark(context) ? const Color(0xFF7F1D1D) : const Color(0xFFFEE2E2))
+                        : (_card.isActive
+                            ? (AppTheme.isDark(context) ? const Color(0xFF064E3B) : const Color(0xFFDCFCE7))
+                            : (AppTheme.isDark(context) ? const Color(0xFF78350F) : const Color(0xFFFEF3C7))),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
@@ -471,21 +482,25 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                         width: 7,
                         height: 7,
                         decoration: BoxDecoration(
-                          color: _card.isActive
-                              ? (AppTheme.isDark(context) ? const Color(0xFF4ADE80) : const Color(0xFF166534))
-                              : (AppTheme.isDark(context) ? const Color(0xFFFDE68A) : const Color(0xFF92400E)),
+                          color: (_card.isExpired || _isNotFoundOrExpired)
+                              ? (AppTheme.isDark(context) ? const Color(0xFFF87171) : const Color(0xFFDC2626))
+                              : (_card.isActive
+                                  ? (AppTheme.isDark(context) ? const Color(0xFF4ADE80) : const Color(0xFF166534))
+                                  : (AppTheme.isDark(context) ? const Color(0xFFFDE68A) : const Color(0xFF92400E))),
                           shape: BoxShape.circle,
                         ),
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        _card.getTrStatusLabel(context),
+                        (_card.isExpired || _isNotFoundOrExpired) ? context.tr('expired') : _card.getTrStatusLabel(context),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: _card.isActive
-                              ? (AppTheme.isDark(context) ? const Color(0xFF4ADE80) : const Color(0xFF166534))
-                              : (AppTheme.isDark(context) ? const Color(0xFFFDE68A) : const Color(0xFF92400E)),
+                          color: (_card.isExpired || _isNotFoundOrExpired)
+                              ? (AppTheme.isDark(context) ? const Color(0xFFF87171) : const Color(0xFFDC2626))
+                              : (_card.isActive
+                                  ? (AppTheme.isDark(context) ? const Color(0xFF4ADE80) : const Color(0xFF166534))
+                                  : (AppTheme.isDark(context) ? const Color(0xFFFDE68A) : const Color(0xFF92400E))),
                         ),
                       ),
                     ],
@@ -543,7 +558,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    '${_card.location ?? _card.user?.location ?? PresenceService.currentPlaceName} • ${_card.getTrFormattedDistance(context, PresenceService.currentLatitude, PresenceService.currentLongitude)}',
+                    _card.getTrLocationSummary(context, PresenceService.currentLatitude, PresenceService.currentLongitude),
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
@@ -570,6 +585,40 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
 
             const SizedBox(height: 16),
 
+            if (_card.isExpired || _isNotFoundOrExpired) ...[
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppTheme.isDark(context) ? const Color(0xFF7F1D1D) : const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppTheme.isDark(context) ? const Color(0xFFB91C1C) : const Color(0xFFFECACA),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.timer_off_outlined,
+                      size: 18,
+                      color: AppTheme.isDark(context) ? const Color(0xFFF87171) : const Color(0xFFDC2626),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        context.tr('expired'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.isDark(context) ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             // Add Review & Save to Favorites Row
             _buildReviewAndFavoriteRow(),
 
@@ -886,6 +935,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
 
   Widget _buildChatAndDirectionsBar(BuildContext context, dynamic owner) {
     final primaryDark = AppTheme.primary(context);
+    final bool isUnavailable = _card.isExpired || _isNotFoundOrExpired;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -895,11 +945,42 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
       ),
       child: Row(
         children: [
+          if (owner != null && owner.showPhone && (owner.phone?.trim().isNotEmpty ?? false)) ...[
+            Expanded(
+              child: SizedBox(
+                height: 46,
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    final uri = Uri.tryParse('tel:${owner.phone!.trim()}');
+                    if (uri != null) {
+                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                    }
+                  },
+                  icon: const Icon(Icons.call_rounded, color: Colors.white, size: 18),
+                  label: Text(
+                    context.tr('call_now'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0284C7),
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(23)),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
           Expanded(
             child: SizedBox(
               height: 46,
               child: ElevatedButton.icon(
-                onPressed: () {
+                onPressed: (isUnavailable || (owner != null && !owner.allowMessages))
+                    ? null
+                    : () {
                   if (!AuthService.isLoggedIn()) {
                     AppDialogs.showToastModal(
                       context,
@@ -943,15 +1024,25 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                     ),
                   );
                 },
-                icon: const Icon(Icons.chat_bubble_outline_rounded, color: Colors.white, size: 18),
+                icon: Icon(
+                  isUnavailable
+                      ? Icons.timer_off_outlined
+                      : ((owner != null && !owner.allowMessages) ? Icons.comments_disabled_rounded : Icons.chat_bubble_outline_rounded),
+                  color: Colors.white,
+                  size: 18,
+                ),
                 label: Text(
-                  context.tr('chat_now'),
+                  isUnavailable
+                      ? context.tr('expired')
+                      : ((owner != null && !owner.allowMessages) ? context.tr('messages_off') : context.tr('chat_now')),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryDark,
+                  backgroundColor: (isUnavailable || (owner != null && !owner.allowMessages)) ? Colors.grey.shade400 : primaryDark,
+                  disabledBackgroundColor: Colors.grey.shade400,
+                  disabledForegroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(23)),
@@ -959,21 +1050,29 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: SizedBox(
               height: 46,
               child: OutlinedButton.icon(
-                onPressed: _openDirections,
-                icon: Icon(Icons.location_on_outlined, color: primaryDark, size: 18),
+                onPressed: _card.isLocationHidden ? null : _openDirections,
+                icon: Icon(
+                  _card.isLocationHidden ? Icons.location_off_outlined : Icons.location_on_outlined,
+                  color: _card.isLocationHidden ? Colors.grey : primaryDark,
+                  size: 18,
+                ),
                 label: Text(
-                  context.tr('get_directions'),
+                  _card.isLocationHidden ? context.tr('location_hidden') : context.tr('get_directions'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: primaryDark),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: _card.isLocationHidden ? Colors.grey : primaryDark,
+                  ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: primaryDark, width: 1.5),
+                  side: BorderSide(color: _card.isLocationHidden ? Colors.grey.shade300 : primaryDark, width: 1.5),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(23)),
                 ),
@@ -1067,8 +1166,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
 
   Widget _buildUserWhereIsBox() {
     final primaryDark = AppTheme.primary(context);
-    final userLocation = _card.location ?? _card.user?.location ?? PresenceService.currentPlaceName;
-    final dist = _card.getTrFormattedDistance(context, PresenceService.currentLatitude, PresenceService.currentLongitude);
+    final summary = _card.getTrLocationSummary(context, PresenceService.currentLatitude, PresenceService.currentLongitude);
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -1119,7 +1217,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '$userLocation • $dist',
+                  summary,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
@@ -1497,11 +1595,12 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           ),
         ),
         const SizedBox(width: 10),
-        Expanded(
-          child: SizedBox(
-            height: 46,
-            child: ElevatedButton.icon(
-              onPressed: _toggleFavorite,
+        if (!_card.isExpired && !_isNotFoundOrExpired)
+          Expanded(
+            child: SizedBox(
+              height: 46,
+              child: ElevatedButton.icon(
+                onPressed: _toggleFavorite,
               icon: Icon(
                 _card.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                 color: Colors.white,
@@ -1525,7 +1624,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
               ),
             ),
           ),
-        ),
+          ),
       ],
     );
   }

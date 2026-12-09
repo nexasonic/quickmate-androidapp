@@ -30,6 +30,7 @@ class DiscoverScreen extends StatefulWidget {
 class DiscoverScreenState extends State<DiscoverScreen> {
   final TextEditingController _searchController = TextEditingController();
   Timer? _debounceTimer;
+  Timer? _expiryPruneTimer;
 
   Future<void> refresh() => _fetchCards();
 
@@ -104,6 +105,13 @@ class DiscoverScreenState extends State<DiscoverScreen> {
     _currentUser = AuthService.getStoredUser();
     PresenceService.locationNotifier.addListener(_onLocationUpdated);
     _scrollController.addListener(_onScroll);
+    _expiryPruneTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && _cards.any((c) => !c.isVisiblePublicly)) {
+        setState(() {
+          _cards.removeWhere((c) => !c.isVisiblePublicly);
+        });
+      }
+    });
     _loadInitialData();
   }
 
@@ -163,6 +171,7 @@ class DiscoverScreenState extends State<DiscoverScreen> {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _debounceTimer?.cancel();
+    _expiryPruneTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -220,13 +229,14 @@ class DiscoverScreenState extends State<DiscoverScreen> {
     if (!mounted) return;
 
     setState(() {
+      final freshCards = paginatedResult.cards.where((c) => c.isVisiblePublicly).toList();
       if (isNextPage) {
-        _cards.addAll(paginatedResult.cards);
+        _cards.addAll(freshCards);
         _currentPage = paginatedResult.currentPage;
         _hasMore = paginatedResult.hasMore;
         _isLoadingMore = false;
       } else {
-        _cards = paginatedResult.cards;
+        _cards = freshCards;
         _currentPage = paginatedResult.currentPage;
         _hasMore = paginatedResult.hasMore;
         _isLoading = false;
@@ -285,6 +295,7 @@ class DiscoverScreenState extends State<DiscoverScreen> {
   @override
   Widget build(BuildContext context) {
     final primaryDark = AppTheme.primary(context);
+    final visibleCards = _cards.where((c) => c.isVisiblePublicly).toList();
 
     return Scaffold(
       backgroundColor: AppTheme.background(context),
@@ -361,7 +372,7 @@ class DiscoverScreenState extends State<DiscoverScreen> {
                           child: CircularProgressIndicator(color: primaryDark),
                         ),
                       )
-                    else if (_cards.isEmpty)
+                    else if (visibleCards.isEmpty)
                       Container(
                         padding: const EdgeInsets.all(40),
                         width: double.infinity,
@@ -388,7 +399,7 @@ class DiscoverScreenState extends State<DiscoverScreen> {
                           GridView.builder(
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
-                            itemCount: _cards.length,
+                            itemCount: visibleCards.length,
                             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
                               childAspectRatio: 0.72,
@@ -396,7 +407,7 @@ class DiscoverScreenState extends State<DiscoverScreen> {
                               mainAxisSpacing: 14,
                             ),
                             itemBuilder: (context, index) {
-                              final item = _cards[index];
+                              final item = visibleCards[index];
                               return GestureDetector(
                                 onTap: () async {
                                   await Navigator.push(
@@ -1033,7 +1044,7 @@ class DiscoverScreenState extends State<DiscoverScreen> {
                           const SizedBox(width: 3),
                           Expanded(
                             child: Text(
-                              '${item.location ?? item.user?.location ?? PresenceService.currentPlaceName} • ${item.getTrFormattedDistance(context, PresenceService.currentLatitude, PresenceService.currentLongitude)}',
+                              item.getTrLocationSummary(context, PresenceService.currentLatitude, PresenceService.currentLongitude),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(

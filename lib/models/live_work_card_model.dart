@@ -150,6 +150,11 @@ class LiveWorkCardModel {
   final List<CardReviewModel> reviews;
   final List<String> tags;
   final String? expiresAt;
+  final bool isExpiredFlag;
+  final int? expiryHours;
+  final int? expiryDays;
+  final String? availability;
+  final String? cardType;
   final CategoryModel? category;
   final UserModel? user;
   bool isFavorite;
@@ -178,6 +183,11 @@ class LiveWorkCardModel {
     this.reviews = const [],
     this.tags = const [],
     this.expiresAt,
+    this.isExpiredFlag = false,
+    this.expiryHours,
+    this.expiryDays,
+    this.availability,
+    this.cardType,
     this.category,
     this.user,
     this.isFavorite = false,
@@ -185,17 +195,18 @@ class LiveWorkCardModel {
     this.updatedAt,
   });
 
-  bool get isActive => status == 1;
-  bool get isPaused => status == 2;
   bool get isExpired {
-    if (status == 3) return true;
-    if (status == 1 || status == 2) return false;
+    if (status == 3 || isExpiredFlag) return true;
     if (expiresAt != null) {
       final dt = DateTime.tryParse(expiresAt!);
-      if (dt != null && DateTime.now().isAfter(dt)) return true;
+      if (dt != null && !DateTime.now().isBefore(dt)) return true;
     }
     return false;
   }
+
+  bool get isActive => status == 1 && !isExpired;
+  bool get isPaused => status == 2 && !isExpired;
+  bool get isVisiblePublicly => status == 1 && !isExpired;
 
   String get statusLabel {
     if (isExpired) return 'Expired';
@@ -215,19 +226,23 @@ class LiveWorkCardModel {
     if (expiresAt != null) {
       expDate = DateTime.tryParse(expiresAt!);
     }
-    if (expDate == null || expDate.isBefore(DateTime.now())) {
-      if (updatedAt != null || createdAt != null) {
-        final base = DateTime.tryParse(updatedAt ?? createdAt!);
-        if (base != null) {
-          expDate = base.add(const Duration(hours: 24));
-        }
+    if (expDate == null && (updatedAt != null || createdAt != null)) {
+      final base = DateTime.tryParse(updatedAt ?? createdAt!);
+      if (base != null) {
+        expDate = expiryDays != null && expiryDays! > 0
+            ? base.add(Duration(days: expiryDays!))
+            : base.add(Duration(hours: (expiryHours != null && expiryHours! > 0) ? expiryHours!.clamp(1, 24) : 24));
       }
     }
     final String timeStr;
     if (expDate != null) {
       final diff = expDate.difference(DateTime.now());
-      if (diff.isNegative) {
-        timeStr = context.tr('less_than_1m');
+      if (diff.isNegative || diff.inSeconds <= 0) {
+        return context.tr('expired');
+      } else if (diff.inDays >= 365) {
+        timeStr = '1y';
+      } else if (diff.inDays >= 1) {
+        timeStr = '${diff.inDays}d';
       } else if (diff.inHours > 0) {
         timeStr = '${diff.inHours}${context.tr('hours_short')} ${diff.inMinutes % 60}${context.tr('mins_short')}';
       } else if (diff.inMinutes > 0) {
@@ -236,7 +251,8 @@ class LiveWorkCardModel {
         timeStr = context.tr('less_than_1m');
       }
     } else {
-      timeStr = '24${context.tr('hours_short')}';
+      final fallbackH = (expiryHours != null && expiryHours! > 0) ? expiryHours!.clamp(1, 24) : 24;
+      timeStr = '$fallbackH${context.tr('hours_short')}';
     }
     if (shortOnly) return timeStr;
     return context.trParams('expires_in_time', {'time': timeStr});
@@ -252,17 +268,19 @@ class LiveWorkCardModel {
     if (expiresAt != null) {
       expDate = DateTime.tryParse(expiresAt!);
     }
-    if (expDate == null || expDate.isBefore(DateTime.now())) {
-      if (updatedAt != null || createdAt != null) {
-        final base = DateTime.tryParse(updatedAt ?? createdAt!);
-        if (base != null) {
-          expDate = base.add(const Duration(hours: 24));
-        }
+    if (expDate == null && (updatedAt != null || createdAt != null)) {
+      final base = DateTime.tryParse(updatedAt ?? createdAt!);
+      if (base != null) {
+        expDate = expiryDays != null && expiryDays! > 0
+            ? base.add(Duration(days: expiryDays!))
+            : base.add(Duration(hours: (expiryHours != null && expiryHours! > 0) ? expiryHours!.clamp(1, 24) : 24));
       }
     }
     if (expDate != null) {
       final diff = expDate.difference(DateTime.now());
-      if (diff.isNegative) return 'Expires in < 1m';
+      if (diff.isNegative || diff.inSeconds <= 0) return 'Expired';
+      if (diff.inDays >= 365) return 'Expires in 1 year';
+      if (diff.inDays >= 1) return 'Expires in ${diff.inDays}d';
       if (diff.inHours > 0) {
         return 'Expires in ${diff.inHours}h ${diff.inMinutes % 60}m';
       } else if (diff.inMinutes > 0) {
@@ -271,7 +289,8 @@ class LiveWorkCardModel {
         return 'Expires in < 1m';
       }
     }
-    return 'Expires in 24h';
+    final fallbackH = (expiryHours != null && expiryHours! > 0) ? expiryHours!.clamp(1, 24) : 24;
+    return 'Expires in ${fallbackH}h';
   }
 
   String get formattedTimeAgo => formatTimeAgoString(updatedAt ?? createdAt);
@@ -352,7 +371,23 @@ class LiveWorkCardModel {
     return (locStr != null && locStr.isNotEmpty) ? locStr : 'Nearby';
   }
 
+  String getTrLocationSummary(BuildContext context, [double? curLat, double? curLng]) {
+    if (isLocationHidden) {
+      return context.tr('location_hidden');
+    }
+    final baseLoc = location ?? user?.location ?? PresenceService.currentPlaceName;
+    final dist = getTrFormattedDistance(context, curLat, curLng);
+    return '$baseLoc • $dist';
+  }
+
+  bool get isLocationHidden =>
+      (user != null && !user!.showLocation) ||
+      (location != null && location!.trim().toLowerCase() == 'location hidden');
+
   String getTrFormattedDistance(BuildContext context, [double? userLat, double? userLng]) {
+    if (isLocationHidden) {
+      return context.tr('location_hidden');
+    }
     final curLat = userLat ?? PresenceService.currentLatitude;
     final curLng = userLng ?? PresenceService.currentLongitude;
 
@@ -555,7 +590,16 @@ class LiveWorkCardModel {
       parsedTags = (json['tags'] as String).split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
     }
 
-    final String? rawExpiresAt = json['expires_at']?.toString() ?? json['expiry_time']?.toString();
+    final String? rawExpiresAt = json['expires_at']?.toString();
+    final bool rawIsExpiredFlag = json['is_expired'] == true || json['is_expired'] == 1;
+    final int? parsedExpiryHours = json['expiry_hours'] is int
+        ? json['expiry_hours'] as int
+        : int.tryParse(json['expiry_hours']?.toString() ?? '');
+    final int? parsedExpiryDays = json['expiry_days'] is int
+        ? json['expiry_days'] as int
+        : int.tryParse(json['expiry_days']?.toString() ?? '');
+    final String? rawAvailability = json['availability']?.toString() ?? json['expiry_time']?.toString();
+    final String? rawCardType = json['card_type']?.toString() ?? json['type']?.toString();
 
     int parseStatus(dynamic rawStatus) {
       if (rawStatus is int) return rawStatus;
@@ -608,6 +652,11 @@ class LiveWorkCardModel {
       reviews: reviewList,
       tags: parsedTags,
       expiresAt: rawExpiresAt,
+      isExpiredFlag: rawIsExpiredFlag,
+      expiryHours: parsedExpiryHours,
+      expiryDays: parsedExpiryDays,
+      availability: rawAvailability,
+      cardType: rawCardType,
       category: json['category'] != null && json['category'] is Map<String, dynamic>
           ? CategoryModel.fromJson(json['category'])
           : null,

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../core/app_dialogs.dart';
 import '../core/app_language.dart';
 import '../core/app_theme.dart';
+import '../home_screen.dart';
+import '../services/auth_service.dart';
 
 class HelpSupportScreen extends StatefulWidget {
   const HelpSupportScreen({super.key});
@@ -11,70 +13,591 @@ class HelpSupportScreen extends StatefulWidget {
 }
 
 class _HelpSupportScreenState extends State<HelpSupportScreen> {
-  final TextEditingController _supportMsgController = TextEditingController();
-  bool _isSending = false;
-
-  List<Map<String, String>> _getFaqs(BuildContext context) => [
-    {
-      'question': context.tr('faq_q1'),
-      'answer': context.tr('faq_a1'),
-    },
-    {
-      'question': context.tr('faq_q2'),
-      'answer': context.tr('faq_a2'),
-    },
-    {
-      'question': context.tr('faq_q3'),
-      'answer': context.tr('faq_a3'),
-    },
-    {
-      'question': context.tr('faq_q4'),
-      'answer': context.tr('faq_a4'),
-    },
-    {
-      'question': context.tr('faq_q5'),
-      'answer': context.tr('faq_a5'),
-    },
+  static const List<String> _supportSubjects = [
+    'General Inquiry',
+    'Customer Support & Assistance',
+    'Business & Partnerships',
+    'Feedback & Suggestions',
+    'Report an Issue',
   ];
 
-  @override
-  void dispose() {
-    _supportMsgController.dispose();
-    super.dispose();
+  static const List<String> _deletionReasons = [
+    'No longer need QuickMate',
+    'Found an alternative platform',
+    'Privacy or data concerns',
+    'Too many emails or notifications',
+    'Technical issues or bugs',
+    'Other',
+  ];
+
+  List<Map<String, String>> _getFaqs(BuildContext context) => [
+        {
+          'question': context.tr('faq_q1'),
+          'answer': context.tr('faq_a1'),
+        },
+        {
+          'question': context.tr('faq_q2'),
+          'answer': context.tr('faq_a2'),
+        },
+        {
+          'question': context.tr('faq_q3'),
+          'answer': context.tr('faq_a3'),
+        },
+        {
+          'question': context.tr('faq_q4'),
+          'answer': context.tr('faq_a4'),
+        },
+        {
+          'question': context.tr('faq_q5'),
+          'answer': context.tr('faq_a5'),
+        },
+      ];
+
+  InputDecoration _modalInputDecoration(BuildContext context, Color accent, String hint) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: AppTheme.textSecondary(context), fontSize: 13),
+      filled: true,
+      fillColor: AppTheme.inputFill(context),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: AppTheme.border(context)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: accent, width: 1.5),
+      ),
+    );
   }
 
-  void _sendSupportMessage() {
-    final text = _supportMsgController.text.trim();
-    if (text.isEmpty) {
-      AppDialogs.showToastModal(
-        context,
-        message: context.tr('enter_query_msg'),
-        icon: Icons.warning_amber_rounded,
-        iconColor: Colors.orange,
-      );
-      return;
-    }
+  Future<void> _openContactSupportModal() async {
+    final user = AuthService.getStoredUser();
+    final nameController = TextEditingController(text: user?.name ?? '');
+    final emailController = TextEditingController(text: user?.email ?? '');
+    final messageController = TextEditingController();
 
-    setState(() {
-      _isSending = true;
+    String selectedSubject = _supportSubjects.first;
+    bool isSending = false;
+    String? errorMsg;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        final primaryDark = AppTheme.primary(dialogContext);
+
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return Dialog(
+              backgroundColor: AppTheme.surface(ctx),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+              insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(9),
+                            decoration: BoxDecoration(
+                              color: primaryDark.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(Icons.support_agent_rounded, color: primaryDark, size: 22),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  context.tr('contact_support'),
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.textPrimary(ctx),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'support@nexasonic.com',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppTheme.textSecondary(ctx),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: isSending ? null : () => Navigator.pop(dialogContext),
+                            icon: Icon(Icons.close_rounded, color: AppTheme.textSecondary(ctx)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      if (errorMsg != null) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.redAccent.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.redAccent.withValues(alpha: 0.35)),
+                          ),
+                          child: Text(
+                            errorMsg!,
+                            style: const TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+
+                      Text(
+                        'Your Name *',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textSecondary(ctx)),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: nameController,
+                        style: TextStyle(color: AppTheme.textPrimary(ctx), fontSize: 14),
+                        decoration: _modalInputDecoration(ctx, primaryDark, 'Enter your name'),
+                      ),
+                      const SizedBox(height: 12),
+
+                      Text(
+                        'Your Email *',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textSecondary(ctx)),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        style: TextStyle(color: AppTheme.textPrimary(ctx), fontSize: 14),
+                        decoration: _modalInputDecoration(ctx, primaryDark, 'Enter your email address'),
+                      ),
+                      const SizedBox(height: 12),
+
+                      Text(
+                        'Subject / Reason *',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textSecondary(ctx)),
+                      ),
+                      const SizedBox(height: 6),
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedSubject,
+                        dropdownColor: AppTheme.surface(ctx),
+                        style: TextStyle(color: AppTheme.textPrimary(ctx), fontSize: 14),
+                        decoration: _modalInputDecoration(ctx, primaryDark, 'Select reason'),
+                        isExpanded: true,
+                        items: _supportSubjects
+                            .map((s) => DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis)))
+                            .toList(),
+                        onChanged: isSending
+                            ? null
+                            : (val) {
+                                if (val != null) {
+                                  setModalState(() => selectedSubject = val);
+                                }
+                              },
+                      ),
+                      const SizedBox(height: 12),
+
+                      Text(
+                        'Message *',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textSecondary(ctx)),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: messageController,
+                        maxLines: 4,
+                        style: TextStyle(color: AppTheme.textPrimary(ctx), fontSize: 14),
+                        decoration: _modalInputDecoration(ctx, primaryDark, context.tr('describe_issue_hint')),
+                      ),
+                      const SizedBox(height: 18),
+
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: isSending ? null : () => Navigator.pop(dialogContext),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 13),
+                                side: BorderSide(color: AppTheme.border(ctx)),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              ),
+                              child: Text(
+                                context.tr('cancel'),
+                                style: TextStyle(color: AppTheme.textPrimary(ctx), fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: isSending
+                                  ? null
+                                  : () async {
+                                      final name = nameController.text.trim();
+                                      final email = emailController.text.trim();
+                                      final message = messageController.text.trim();
+                                      final emailOk = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email);
+
+                                      if (name.isEmpty || !emailOk || message.isEmpty) {
+                                        setModalState(() {
+                                          errorMsg = 'Please enter a valid name, email address, and message.';
+                                        });
+                                        return;
+                                      }
+
+                                      setModalState(() {
+                                        isSending = true;
+                                        errorMsg = null;
+                                      });
+
+                                      final res = await AuthService.submitContactSupport(
+                                        name: name,
+                                        email: email,
+                                        subject: selectedSubject,
+                                        message: message,
+                                      );
+
+                                      if (!ctx.mounted) return;
+                                      if (res.success) {
+                                        Navigator.pop(dialogContext);
+                                        if (!mounted) return;
+                                        AppDialogs.showToastModal(
+                                          context,
+                                          message: res.message.isNotEmpty
+                                              ? res.message
+                                              : context.tr('support_query_submitted'),
+                                        );
+                                      } else {
+                                        setModalState(() {
+                                          isSending = false;
+                                          errorMsg = res.message.isNotEmpty
+                                              ? res.message
+                                              : 'Failed to send support message. Please try again.';
+                                        });
+                                      }
+                                    },
+                              icon: isSending
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Icon(Icons.send_rounded, color: Colors.white, size: 17),
+                              label: Text(
+                                isSending ? 'Sending...' : 'Send Message',
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: primaryDark,
+                                padding: const EdgeInsets.symmetric(vertical: 13),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    Future.delayed(const Duration(milliseconds: 350), () {
+      nameController.dispose();
+      emailController.dispose();
+      messageController.dispose();
     });
+  }
 
-    Future.delayed(const Duration(seconds: 1), () {
-      if (!mounted) return;
-      setState(() {
-        _isSending = false;
-        _supportMsgController.clear();
-      });
-      AppDialogs.showToastModal(
-        context,
-        message: context.tr('support_query_submitted'),
-      );
+  Future<void> _openDeleteAccountModal() async {
+    final detailsController = TextEditingController();
+    String selectedReason = _deletionReasons.first;
+    bool confirmed = false;
+    bool isDeleting = false;
+    String? errorMsg;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return Dialog(
+              backgroundColor: AppTheme.surface(ctx),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+              insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEF4444).withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(Icons.delete_forever_rounded, color: Color(0xFFEF4444), size: 24),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Delete Your Account?',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.textPrimary(ctx),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Everything will be permanently deleted',
+                                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(ctx)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: isDeleting ? null : () => Navigator.pop(dialogContext),
+                            icon: Icon(Icons.close_rounded, color: AppTheme.textSecondary(ctx)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEF4444).withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
+                        ),
+                        child: Text(
+                          'Deleting your account will permanently remove everything associated with your account: your profile, photos, verification, all posted cards, chat messages, reviews, and saved bookmarks. This action cannot be undone and you will be logged out immediately.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.45,
+                            color: AppTheme.isDark(ctx) ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+
+                      if (errorMsg != null) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.redAccent.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.redAccent.withValues(alpha: 0.35)),
+                          ),
+                          child: Text(
+                            errorMsg!,
+                            style: const TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+
+                      Text(
+                        'Reason for Deleting Account *',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textSecondary(ctx)),
+                      ),
+                      const SizedBox(height: 6),
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedReason,
+                        dropdownColor: AppTheme.surface(ctx),
+                        style: TextStyle(color: AppTheme.textPrimary(ctx), fontSize: 14),
+                        decoration: _modalInputDecoration(ctx, const Color(0xFFEF4444), 'Select reason'),
+                        isExpanded: true,
+                        items: _deletionReasons
+                            .map((r) => DropdownMenuItem(value: r, child: Text(r, overflow: TextOverflow.ellipsis)))
+                            .toList(),
+                        onChanged: isDeleting
+                            ? null
+                            : (val) {
+                                if (val != null) {
+                                  setModalState(() => selectedReason = val);
+                                }
+                              },
+                      ),
+                      const SizedBox(height: 12),
+
+                      Text(
+                        'Additional Details (Optional)',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textSecondary(ctx)),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: detailsController,
+                        maxLines: 3,
+                        style: TextStyle(color: AppTheme.textPrimary(ctx), fontSize: 14),
+                        decoration: _modalInputDecoration(ctx, const Color(0xFFEF4444), 'Tell us why you are leaving...'),
+                      ),
+                      const SizedBox(height: 12),
+
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: isDeleting ? null : () => setModalState(() => confirmed = !confirmed),
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppTheme.inputFill(ctx),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppTheme.border(ctx)),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: Checkbox(
+                                  value: confirmed,
+                                  activeColor: const Color(0xFFEF4444),
+                                  onChanged: isDeleting
+                                      ? null
+                                      : (val) => setModalState(() => confirmed = val ?? false),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'I understand everything related to my account will be permanently deleted.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppTheme.textPrimary(ctx),
+                                    height: 1.35,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: isDeleting ? null : () => Navigator.pop(dialogContext),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 13),
+                                side: BorderSide(color: AppTheme.border(ctx)),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              ),
+                              child: Text(
+                                context.tr('cancel'),
+                                style: TextStyle(color: AppTheme.textPrimary(ctx), fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: (!confirmed || isDeleting)
+                                  ? null
+                                  : () async {
+                                      setModalState(() {
+                                        isDeleting = true;
+                                        errorMsg = null;
+                                      });
+
+                                      final res = await AuthService.deleteAccount(
+                                        reason: selectedReason,
+                                        details: detailsController.text,
+                                      );
+
+                                      if (!ctx.mounted) return;
+                                      if (res.success) {
+                                        Navigator.pop(dialogContext);
+                                        if (!mounted) return;
+                                        Navigator.pushAndRemoveUntil(
+                                          context,
+                                          MaterialPageRoute(builder: (_) => const HomeScreen()),
+                                          (route) => false,
+                                        );
+                                        AppDialogs.showToastModal(
+                                          context,
+                                          message: res.message.isNotEmpty
+                                              ? res.message
+                                              : 'Your account and all associated data have been permanently deleted.',
+                                        );
+                                      } else {
+                                        setModalState(() {
+                                          isDeleting = false;
+                                          errorMsg = res.message.isNotEmpty
+                                              ? res.message
+                                              : 'Could not delete account right now. Please try again.';
+                                        });
+                                      }
+                                    },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFEF4444),
+                                disabledBackgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.45),
+                                padding: const EdgeInsets.symmetric(vertical: 13),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              ),
+                              child: isDeleting
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Text(
+                                      'Delete Forever',
+                                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                    ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    Future.delayed(const Duration(milliseconds: 350), () {
+      detailsController.dispose();
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final primaryDark = AppTheme.primary(context);
+    final isLoggedIn = AuthService.isLoggedIn();
 
     return Scaffold(
       backgroundColor: AppTheme.background(context),
@@ -160,7 +683,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
               ),
               const SizedBox(height: 24),
 
-              // Contact Support Section
+              // Contact Support Button Card
               Text(
                 context.tr('contact_support'),
                 style: TextStyle(
@@ -188,43 +711,50 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      context.tr('have_question_prompt'),
-                      style: TextStyle(fontSize: 13, color: AppTheme.textSecondary(context)),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _supportMsgController,
-                      maxLines: 4,
-                      style: TextStyle(color: AppTheme.textPrimary(context)),
-                      decoration: InputDecoration(
-                        hintText: context.tr('describe_issue_hint'),
-                        hintStyle: TextStyle(color: AppTheme.textSecondary(context)),
-                        filled: true,
-                        fillColor: AppTheme.inputFill(context),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide(color: AppTheme.border(context)),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: primaryDark.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(Icons.email_outlined, color: primaryDark, size: 22),
                         ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide(color: primaryDark, width: 1.5),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.tr('have_question_prompt'),
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppTheme.textPrimary(context),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Email us directly at support@nexasonic.com',
+                                style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(context)),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                     const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
                       height: 48,
                       child: ElevatedButton.icon(
-                        onPressed: _isSending ? null : _sendSupportMessage,
-                        icon: const Icon(Icons.send_rounded, color: Colors.white, size: 18),
-                        label: _isSending
-                            ? const CircularProgressIndicator(color: Colors.white)
-                            : Text(
-                                context.tr('submit'),
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
-                              ),
+                        onPressed: _openContactSupportModal,
+                        icon: const Icon(Icons.support_agent_rounded, color: Colors.white, size: 19),
+                        label: Text(
+                          context.tr('contact_support'),
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: primaryDark,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -234,6 +764,82 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   ],
                 ),
               ),
+
+              if (isLoggedIn) ...[
+                const SizedBox(height: 24),
+                const Text(
+                  'Account Management',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFFEF4444),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surface(context),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.35)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(Icons.delete_outline_rounded, color: Color(0xFFEF4444), size: 22),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Delete Account',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppTheme.textPrimary(context),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Permanently remove your account, cards, messages, and all data.',
+                                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(context)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 46,
+                        child: ElevatedButton.icon(
+                          onPressed: _openDeleteAccountModal,
+                          icon: const Icon(Icons.delete_forever_rounded, color: Colors.white, size: 19),
+                          label: const Text(
+                            'Delete Account',
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFEF4444),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),

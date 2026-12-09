@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 import '../core/app_dialogs.dart';
 import '../core/app_language.dart';
 import '../core/app_theme.dart';
 import '../core/storage_service.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
-import '../services/presence_service.dart';
 import '../services/profile_service.dart';
-import 'blocked_users_screen.dart';
+import 'privacy_settings_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -17,7 +15,7 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObserver {
+class _SettingsScreenState extends State<SettingsScreen> {
   late String _selectedTheme;
   late String _selectedLanguageCode;
   late bool _notifJobAlerts;
@@ -25,8 +23,6 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   late bool _notifSound;
   late bool _notifVibrate;
   late bool _notifPromotions;
-  late bool _privacyShowLocation;
-  LocationPermission? _locationPermission;
   UserModel? _user;
   bool _isConnectingGoogle = false;
 
@@ -35,31 +31,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _loadLocalSettings();
     _syncFromServer();
-    _refreshLocationPermission();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _refreshLocationPermission();
-    }
-  }
-
-  Future<void> _refreshLocationPermission() async {
-    final status = await PresenceService.getLocationPermissionStatus();
-    if (!mounted) return;
-    setState(() {
-      _locationPermission = status;
-    });
   }
 
   void _loadLocalSettings() {
@@ -70,7 +43,6 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     _notifSound = StorageService.getNotifSound();
     _notifVibrate = StorageService.getNotifVibrate();
     _notifPromotions = StorageService.getNotifPromotions();
-    _privacyShowLocation = StorageService.getPrivacyShowLocation();
     _user = AuthService.getStoredUser();
   }
 
@@ -341,35 +313,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               ]),
               const SizedBox(height: 20),
 
-              // Privacy & Location Settings
+              // Privacy & Location Settings (Dedicated Sub-screen)
               _buildSectionHeader(context.tr('privacy_location'), context),
               _buildCardGroup(context, [
-                SwitchListTile(
-                  secondary: Icon(Icons.location_on_outlined, color: primaryDark),
-                  title: Text(context.tr('show_location_nearby'), style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context))),
-                  subtitle: Text(context.tr('show_location_desc'), style: TextStyle(color: AppTheme.textSecondary(context))),
-                  value: _privacyShowLocation,
-                  activeTrackColor: primaryDark,
-                  onChanged: (val) async {
-                    setState(() {
-                      _privacyShowLocation = val;
-                    });
-                    await StorageService.savePrivacyShowLocation(val);
-                    if (AuthService.isLoggedIn()) {
-                      await ProfileService.updateProfile(showLocation: val);
-                    }
-                    if (!val && context.mounted) {
-                      AppDialogs.showSuccessModal(
-                        context,
-                        title: context.tr('location_disabled_alert_title'),
-                        message: context.tr('location_disabled_alert_desc'),
-                        icon: Icons.location_off_rounded,
-                        iconColor: const Color(0xFFF59E0B),
-                      );
-                    }
-                  },
-                ),
-                Divider(height: 1, indent: 56, color: AppTheme.divider(context)),
                 ListTile(
                   leading: Container(
                     padding: const EdgeInsets.all(8),
@@ -379,59 +325,26 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                           : primaryDark.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(Icons.my_location_rounded, color: primaryDark, size: 20),
+                    child: Icon(Icons.shield_outlined, color: primaryDark, size: 20),
                   ),
                   title: Text(
-                    context.tr('background_location_title'),
+                    context.tr('privacy_location'),
                     style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context)),
                   ),
                   subtitle: Text(
-                    _locationPermission == LocationPermission.always
-                        ? context.tr('background_location_enabled_desc')
-                        : (_locationPermission == LocationPermission.whileInUse
-                            ? context.tr('background_location_while_in_use_desc')
-                            : context.tr('background_location_denied_desc')),
-                    style: TextStyle(color: AppTheme.textSecondary(context)),
-                  ),
-                  trailing: Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary(context)),
-                  onTap: () async {
-                    if (_locationPermission == LocationPermission.whileInUse) {
-                      await PresenceService.promptBackgroundLocationIfNeeded(
-                        context: context,
-                        forcePrompt: true,
-                      );
-                    } else {
-                      await PresenceService.openDeviceAppSettings();
-                    }
-                    await _refreshLocationPermission();
-                  },
-                ),
-                Divider(height: 1, indent: 56, color: AppTheme.divider(context)),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppTheme.isDark(context)
-                          ? primaryDark.withValues(alpha: 0.2)
-                          : primaryDark.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.block_rounded, color: primaryDark, size: 20),
-                  ),
-                  title: Text(
-                    context.tr('blocked_users'),
-                    style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context)),
-                  ),
-                  subtitle: Text(
-                    context.tr('blocked_users_desc'),
+                    context.tr('privacy_manage_desc'),
                     style: TextStyle(color: AppTheme.textSecondary(context)),
                   ),
                   trailing: Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary(context)),
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (context) => const BlockedUsersScreen()),
-                    );
+                      MaterialPageRoute(builder: (context) => const PrivacySettingsScreen()),
+                    ).then((_) {
+                      if (mounted) {
+                        setState(() => _loadLocalSettings());
+                      }
+                    });
                   },
                 ),
               ]),
