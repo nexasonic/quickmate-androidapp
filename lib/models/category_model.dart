@@ -7,6 +7,7 @@ class CategoryModel {
   static const int typeJob = 3;
   static const int typeFreelancer = 4;
   static const int typeBusiness = 5;
+  static const int typeTransport = 6;
 
   final int id;
   final String name;
@@ -38,6 +39,8 @@ class CategoryModel {
         return raw == 'freelancer' || raw == 'freelancers';
       case typeBusiness:
         return raw == 'business' || raw == 'businesses';
+      case typeTransport:
+        return raw == 'transport' || raw == 'transports';
       case typeGeneral:
         return raw == 'general';
       default:

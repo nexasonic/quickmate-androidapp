@@ -9,15 +9,18 @@ import 'chat_list_screen.dart';
 import 'map_view_screen.dart';
 import 'profile_screen.dart';
 import 'my_cards_screen.dart';
+import 'models/card_type.dart';
 import 'models/category_model.dart';
 import 'models/live_work_card_model.dart';
 import 'models/user_model.dart';
+import 'services/announcement_service.dart';
 import 'services/auth_service.dart';
 import 'services/chat_notification_service.dart';
 import 'services/chat_service.dart';
 import 'services/live_work_service.dart';
 import 'services/presence_service.dart';
 import 'services/profile_service.dart';
+import 'widgets/discover_card_widgets.dart';
 
 class HomeScreen extends StatefulWidget {
   final int initialIndex;
@@ -40,11 +43,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   UserModel? _currentUser;
   List<LiveWorkCardModel> _liveWorks = [];
+  List<LiveWorkCardModel> _services = [];
+  List<LiveWorkCardModel> _transports = [];
+  List<LiveWorkCardModel> _jobs = [];
+  List<LiveWorkCardModel> _freelancers = [];
+  List<LiveWorkCardModel> _businesses = [];
   List<CategoryModel> _categories = [];
   CategoryModel? _selectedCategory;
+  CardType _selectedDiscoverType = CardType.liveWork;
   bool _isLoading = true;
   bool _hasLoadedInitialHome = false;
   bool _hasPromptedRoleSelection = false;
+  bool _startupPromptsFinished = false;
+  bool _isAnnouncementCheckInFlight = false;
+  int? _checkedAnnouncementForUserId;
   double? _lastLoadedLat;
   double? _lastLoadedLng;
   Timer? _unreadChatTimer;
@@ -83,12 +95,57 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _initializeDevicePermissionsAndGps() async {
-    final gpsEnabled = await PresenceService.ensureDeviceGpsEnabled(context: context);
-    if (!mounted) return;
-    PresenceService.startPeriodicPing();
-    await ChatNotificationService.requestPermissions();
-    if (!mounted || !gpsEnabled) return;
-    await PresenceService.promptBackgroundLocationIfNeeded(context: context);
+    try {
+      final gpsEnabled = await PresenceService.ensureDeviceGpsEnabled(context: context);
+      if (!mounted) return;
+      PresenceService.startPeriodicPing();
+      await ChatNotificationService.requestPermissions();
+      if (!mounted || !gpsEnabled) return;
+      await PresenceService.promptBackgroundLocationIfNeeded(context: context);
+    } finally {
+      if (mounted) {
+        _startupPromptsFinished = true;
+        _maybeShowPendingAnnouncement();
+      }
+    }
+  }
+
+  Future<void> _maybeShowPendingAnnouncement() async {
+    if (!mounted ||
+        !_startupPromptsFinished ||
+        !_hasLoadedInitialHome ||
+        _selectedIndex != 0 ||
+        _isAnnouncementCheckInFlight ||
+        !AuthService.isLoggedIn()) {
+      return;
+    }
+
+    final user = _currentUser ?? AuthService.getStoredUser();
+    if (user == null || !user.roleSelected) {
+      return;
+    }
+
+    if (_checkedAnnouncementForUserId == user.id) {
+      return;
+    }
+
+    _isAnnouncementCheckInFlight = true;
+    _checkedAnnouncementForUserId = user.id;
+
+    try {
+      final announcement = await AnnouncementService.fetchPending();
+      if (!mounted || announcement == null || _selectedIndex != 0) {
+        return;
+      }
+
+      await AppDialogs.showAnnouncementModal(
+        context,
+        announcement: announcement,
+        onAcknowledge: () => AnnouncementService.acknowledge(announcement.id),
+      );
+    } finally {
+      _isAnnouncementCheckInFlight = false;
+    }
   }
 
   @override
@@ -135,11 +192,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _lastLoadedLat = lat;
     _lastLoadedLng = lng;
 
-    final homeData = await LiveWorkService.fetchHomeData(lat: lat, lng: lng);
+    final homeData = await LiveWorkService.fetchHomeData(
+      lat: lat,
+      lng: lng,
+      liveWorksOnly: false,
+    );
     if (!mounted) return;
 
     setState(() {
       _liveWorks = homeData['live_works'] as List<LiveWorkCardModel>? ?? [];
+      _services = homeData['services'] as List<LiveWorkCardModel>? ?? [];
+      _transports = homeData['transports'] as List<LiveWorkCardModel>? ?? [];
+      _jobs = homeData['jobs'] as List<LiveWorkCardModel>? ?? [];
+      _freelancers = homeData['freelancers'] as List<LiveWorkCardModel>? ?? [];
+      _businesses = homeData['businesses'] as List<LiveWorkCardModel>? ?? [];
       _categories = homeData['categories'] as List<CategoryModel>? ?? [];
     });
   }
@@ -179,6 +245,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  void _openDiscoverType(CardType type, {CategoryModel? category}) {
+    final bool wasActivated = _activatedTabs.contains(1);
+    setState(() {
+      _selectedDiscoverType = type;
+      if (category != null) _selectedCategory = category;
+      _activatedTabs.add(1);
+      _selectedIndex = 1;
+      _tabLastRefreshed[1] = DateTime.now();
+    });
+
+    if (wasActivated) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _discoverKey.currentState?.selectCardType(type, category: category);
+      });
+    }
+  }
+
   bool _shouldRefreshTab(int index) {
     final last = _tabLastRefreshed[index];
     return last == null || DateTime.now().difference(last) >= _tabStaleDuration;
@@ -190,6 +273,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _activatedTabs.add(index);
       _selectedIndex = index;
     });
+
+    if (index == 0) {
+      if (!AuthService.isLoggedIn()) {
+        _currentUser = null;
+        _checkedAnnouncementForUserId = null;
+      } else {
+        final latestUser = AuthService.getStoredUser();
+        if (latestUser != null && latestUser.id != _currentUser?.id) {
+          _currentUser = latestUser;
+          _checkedAnnouncementForUserId = null;
+        }
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _maybeShowPendingAnnouncement();
+        }
+      });
+    }
 
     if (isFirstActivation) {
       _tabLastRefreshed[index] = DateTime.now();
@@ -239,7 +340,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _lastLoadedLat = lat;
     _lastLoadedLng = lng;
 
-    final homeFuture = LiveWorkService.fetchHomeData(lat: lat, lng: lng);
+    final homeFuture = LiveWorkService.fetchHomeData(
+      lat: lat,
+      lng: lng,
+      liveWorksOnly: false,
+    );
     final profileFuture = AuthService.isLoggedIn()
         ? ProfileService.fetchUserProfile()
         : Future<UserModel?>.value(_currentUser);
@@ -256,6 +361,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() {
       _currentUser = profile ?? _currentUser;
       _liveWorks = homeData['live_works'] as List<LiveWorkCardModel>? ?? [];
+      _services = homeData['services'] as List<LiveWorkCardModel>? ?? [];
+      _transports = homeData['transports'] as List<LiveWorkCardModel>? ?? [];
+      _jobs = homeData['jobs'] as List<LiveWorkCardModel>? ?? [];
+      _freelancers = homeData['freelancers'] as List<LiveWorkCardModel>? ?? [];
+      _businesses = homeData['businesses'] as List<LiveWorkCardModel>? ?? [];
       _categories = homeData['categories'] as List<CategoryModel>? ?? [];
       _isLoading = false;
       _hasLoadedInitialHome = true;
@@ -269,6 +379,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _showRoleSelectionDialog();
+        }
+      });
+    } else if (AuthService.isLoggedIn() &&
+        _currentUser != null &&
+        _currentUser!.roleSelected) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _maybeShowPendingAnnouncement();
         }
       });
     }
@@ -466,6 +584,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _activatedTabs.contains(1)
               ? DiscoverScreen(
                   key: _discoverKey,
+                  initialCardType: _selectedDiscoverType,
                   initialCategory: _selectedCategory,
                   initialSearch: _searchQuery,
                 )
@@ -501,7 +620,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       card.isFavorite = newFavoriteState;
     });
 
-    final response = await LiveWorkService.toggleSavedCard(card.id);
+    final response = await LiveWorkService.toggleSavedCard(
+      card.id,
+      cardType: card.resolvedCardTypeInt,
+    );
 
     if (!mounted) return;
 
@@ -794,7 +916,48 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ],
                 ),
               ),
-              const SizedBox(height: 30),
+              const SizedBox(height: 20),
+
+              // Quick Card-Type Icons Strip (All 6 Types, Live Work first)
+              SizedBox(
+                height: 44,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: CardType.discoverOrder.length,
+                  itemBuilder: (context, index) {
+                    final type = CardType.discoverOrder[index];
+                    return GestureDetector(
+                      onTap: () => _openDiscoverType(type),
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 8, top: 2, bottom: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: type.lightBgColor,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: type.accentColor.withValues(alpha: 0.3)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(type.icon, size: 15, color: type.accentColor),
+                            const SizedBox(width: 6),
+                            Text(
+                              type.trPluralLabel(context),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: type.accentColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 22),
 
               // Categories Header
               Row(
@@ -958,7 +1121,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         await Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => CardDetailScreen(card: item),
+                            builder: (context) => CardDetailScreen(
+                              card: item,
+                              cardType: item.canonicalCardTypeSlug,
+                            ),
                           ),
                         );
                         _loadData();
@@ -967,11 +1133,117 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     );
                   },
                 ),
+              if (!_isLoading) ...[
+                _buildHomeTypePreviewSection(CardType.service, 'Services Near You', _services),
+                _buildHomeTypePreviewSection(CardType.transport, 'Transport Vehicles Near You', _transports),
+                _buildHomeTypePreviewSection(CardType.job, 'Jobs & Opportunities', _jobs),
+                _buildHomeTypePreviewSection(CardType.freelancer, 'Freelancers Ready for Hire', _freelancers),
+                _buildHomeTypePreviewSection(CardType.business, 'Local Businesses & Stores', _businesses),
+              ],
               const SizedBox(height: 80),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildHomeTypePreviewSection(
+    CardType type,
+    String title,
+    List<LiveWorkCardModel> items,
+  ) {
+    final visible = items.where((c) => c.isVisiblePublicly).toList();
+    if (visible.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 26),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: type.lightBgColor,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(type.icon, size: 15, color: type.accentColor),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textPrimary(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: () => _openDiscoverType(type),
+              child: Text(
+                context.tr('view_all'),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.bold,
+                  color: type.accentColor,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: (type == CardType.freelancer || type == CardType.liveWork) ? 245 : 275,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            itemCount: visible.length.clamp(0, 6),
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final item = visible[index];
+              final isCompactGridTile = type == CardType.freelancer || type == CardType.liveWork;
+              final dispatcher = DiscoverCardDispatcher(
+                card: item,
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => CardDetailScreen(
+                        card: item,
+                        cardType: item.canonicalCardTypeSlug,
+                      ),
+                    ),
+                  );
+                  if (mounted) _loadData();
+                },
+                onBookmarkTap: () => _toggleBookmark(item),
+              );
+              return SizedBox(
+                width: isCompactGridTile ? 195 : 310,
+                child: isCompactGridTile
+                    ? dispatcher
+                    : SingleChildScrollView(
+                        physics: const NeverScrollableScrollPhysics(),
+                        child: dispatcher,
+                      ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 

@@ -11,7 +11,9 @@ import '../core/app_language.dart';
 import '../core/app_theme.dart';
 import '../login_screen.dart';
 import '../models/user_model.dart';
+import '../my_cards_screen.dart';
 import '../services/auth_service.dart';
+import '../services/my_live_work_service.dart';
 import '../services/presence_service.dart';
 import '../services/profile_service.dart';
 import '../widgets/user_avatar.dart';
@@ -28,6 +30,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   bool _isLoading = true;
   bool _isUploadingPhoto = false;
   int _imageTimestamp = DateTime.now().millisecondsSinceEpoch;
+  int _myCardsCount = 0;
 
   UserModel? _user;
   Map<String, dynamic>? _fullProfile;
@@ -399,17 +402,27 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     try {
       _user = AuthService.getStoredUser();
 
-      final data = await ProfileService.fetchFullProfileData();
+      final results = await Future.wait([
+        ProfileService.fetchFullProfileData(),
+        MyLiveWorkService.fetchMyCards(),
+      ]);
       if (!mounted) return;
 
+      final data = results[0] as Map<String, dynamic>?;
+      final ownedCards = results[1] as List;
       if (data != null) {
         _applyVerificationConfig(data);
         setState(() {
           _fullProfile = data;
+          _myCardsCount = ownedCards.length;
           _user = AuthService.getStoredUser() ?? _user;
           _skills = data['skills'] is List ? data['skills'] : [];
           _experiences = data['experiences'] is List ? data['experiences'] : [];
           _educations = data['educations'] is List ? data['educations'] : [];
+        });
+      } else {
+        setState(() {
+          _myCardsCount = ownedCards.length;
         });
       }
 
@@ -3032,9 +3045,20 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   }
 
   Widget _buildQuickStatsRow(Color primaryDark) {
+    final dynamic rawRating = _fullProfile?['rating'] ?? _user?.rating;
+    final double parsedRating = rawRating is num ? rawRating.toDouble() : (double.tryParse(rawRating?.toString() ?? '') ?? 0.0);
+    final ratingDisplay = parsedRating > 0 ? '${parsedRating.toStringAsFixed(1)} ★' : context.tr('new_badge');
+
     return Row(
       children: [
-        _buildStatCard(context.tr('my_cards'), '5'),
+        _buildStatCard(context.tr('my_cards'), '$_myCardsCount', onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const MyCardsScreen()),
+          ).then((_) {
+            if (mounted) _loadProfileData();
+          });
+        }),
         const SizedBox(width: 8),
         _buildStatCard(context.tr('saved_cards'), context.tr('saved'), onTap: () {
           Navigator.push(
@@ -3043,7 +3067,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
           );
         }),
         const SizedBox(width: 8),
-        _buildStatCard(context.tr('rating'), '5.0 ★'),
+        _buildStatCard(context.tr('rating'), ratingDisplay),
       ],
     );
   }

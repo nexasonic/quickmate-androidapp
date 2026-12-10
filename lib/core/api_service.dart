@@ -10,6 +10,7 @@ class ApiResponse {
   final dynamic data;
   final Map<String, dynamic>? meta;
   final int statusCode;
+  final String? errorCode;
 
   ApiResponse({
     required this.success,
@@ -17,7 +18,12 @@ class ApiResponse {
     this.data,
     this.meta,
     required this.statusCode,
+    this.errorCode,
   });
+
+  bool get isSubscriptionError =>
+      errorCode == 'SUBSCRIPTION_REQUIRED' ||
+      errorCode == 'SUBSCRIPTION_LIMIT_REACHED';
 
   factory ApiResponse.fromJson(Map<String, dynamic> json, int statusCode) {
     String msg = json['message'] ?? '';
@@ -46,6 +52,7 @@ class ApiResponse {
       data: json['data'],
       meta: json['meta'] is Map<String, dynamic> ? json['meta'] as Map<String, dynamic> : null,
       statusCode: statusCode,
+      errorCode: json['error_code']?.toString(),
     );
   }
 }

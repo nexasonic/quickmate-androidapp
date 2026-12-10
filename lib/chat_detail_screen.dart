@@ -7,6 +7,7 @@ import 'core/app_dialogs.dart';
 import 'core/app_language.dart';
 import 'core/app_theme.dart';
 import 'login_screen.dart';
+import 'models/card_type.dart';
 import 'models/chat_model.dart';
 import 'models/live_work_card_model.dart';
 import 'services/auth_service.dart';
@@ -149,11 +150,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     _fetchTargetUserStatus();
 
     ChatStartResult? startResult;
+    final initialCardSlug = widget.card?.resolvedCardType.snakeSlug ?? 'live_work';
+
     // If conversationId is not passed, start or retrieve conversation using targetUserId
     if (_conversationId == null && widget.targetUserId != null) {
       startResult = await ChatService.startConversationWithStatus(
         widget.targetUserId!,
-        cardType: 'live_work',
+        cardType: initialCardSlug,
         cardId: widget.card?.id,
       );
       _conversationId = startResult.conversationId;
@@ -162,7 +165,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       if (parsedId != null) {
         startResult = await ChatService.startConversationWithStatus(
           parsedId,
-          cardType: 'live_work',
+          cardType: initialCardSlug,
           cardId: widget.card?.id,
         );
         _conversationId = startResult.conversationId;
@@ -804,6 +807,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     final title = meta?['title']?.toString() ?? context.tr('work_card');
     final subtitle = meta?['subtitle']?.toString() ?? '';
     final badge = meta?['badge']?.toString() ?? context.tr('live_work');
+    final CardType metaType = CardType.tryParse(meta?['card_type']) ??
+        CardType.tryParse(badge) ??
+        _referencedCard?.resolvedCardType ??
+        CardType.liveWork;
+    final Color typeAccent = metaType.isLiveWork ? primaryDark : metaType.accentColor;
     final budget = meta?['budget']?.toString();
     final location = meta?['location']?.toString();
     final description = meta?['description']?.toString();
@@ -830,12 +838,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF134E4A) : const Color(0xFFE6F4F1),
+                  color: isDark && metaType.isLiveWork
+                      ? const Color(0xFF134E4A)
+                      : metaType.lightBgColor,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
-                  Icons.code_rounded,
-                  color: isDark ? const Color(0xFF2DD4BF) : primaryDark,
+                  metaType.icon,
+                  color: isDark && metaType.isLiveWork ? const Color(0xFF2DD4BF) : typeAccent,
                   size: 20,
                 ),
               ),
@@ -868,11 +878,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: isDeleted ? AppTheme.textSecondary(context) : primaryDark,
+                  color: isDeleted ? AppTheme.textSecondary(context) : typeAccent,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  badge == 'Live Work' ? context.tr('live_work') : badge,
+                  metaType.isLiveWork ? context.tr('live_work') : metaType.trLabel(context),
                   style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
               ),
@@ -1010,29 +1020,52 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               height: 34,
               child: OutlinedButton.icon(
                 onPressed: () {
-                  if (_referencedCard != null) {
+                  final rawMetaCardId = meta?['card_id'];
+                  final int? metaCardId = rawMetaCardId is int
+                      ? rawMetaCardId
+                      : int.tryParse(rawMetaCardId?.toString() ?? '');
+                  final resolvedSlug = metaType.apiSlug;
+                  final LiveWorkCardModel? targetCard = (_referencedCard != null &&
+                          (metaCardId == null || _referencedCard!.id == metaCardId))
+                      ? _referencedCard
+                      : (metaCardId != null
+                          ? LiveWorkCardModel(
+                              id: metaCardId,
+                              title: title,
+                              description: description,
+                              location: location,
+                              cardType: resolvedSlug,
+                              cardTypeId: metaType.typeId,
+                            )
+                          : null);
+                  if (targetCard != null) {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (context) => CardDetailScreen(card: _referencedCard!)),
+                      MaterialPageRoute(
+                        builder: (context) => CardDetailScreen(
+                          card: targetCard,
+                          cardType: resolvedSlug,
+                        ),
+                      ),
                     );
                   }
                 },
                 icon: Icon(
                   Icons.open_in_new_rounded,
                   size: 14,
-                  color: isDark ? const Color(0xFF2DD4BF) : primaryDark,
+                  color: isDark && metaType.isLiveWork ? const Color(0xFF2DD4BF) : typeAccent,
                 ),
                 label: Text(
-                  context.tr('view_live_work'),
+                  metaType.isLiveWork ? context.tr('view_live_work') : 'View ${metaType.trLabel(context)}',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? const Color(0xFF2DD4BF) : primaryDark,
+                    color: isDark && metaType.isLiveWork ? const Color(0xFF2DD4BF) : typeAccent,
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
                   side: BorderSide(
-                    color: isDark ? const Color(0xFF2DD4BF) : primaryDark,
+                    color: isDark && metaType.isLiveWork ? const Color(0xFF2DD4BF) : typeAccent,
                     width: 1.2,
                   ),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

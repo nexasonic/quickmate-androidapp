@@ -4,6 +4,7 @@ import 'chat_detail_screen.dart';
 import 'core/app_language.dart';
 import 'core/app_theme.dart';
 import 'login_screen.dart';
+import 'models/card_type.dart';
 import 'models/chat_model.dart';
 import 'services/auth_service.dart';
 import 'services/chat_service.dart';
@@ -24,9 +25,23 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   String _formatLastMessage(String? body, BuildContext context) {
     if (body == null || body.isEmpty) return context.tr('no_messages_yet');
-    if (body.contains('Referenced Live Work:')) {
+    if (body.startsWith('Referenced Live Work:')) {
       final workTitle = body.replaceFirst('Referenced Live Work:', '').trim();
       return '${context.tr('referenced_live_work')}: $workTitle';
+    }
+    const prefixes = {
+      'Referenced Service:': CardType.service,
+      'Referenced Transport:': CardType.transport,
+      'Referenced Freelancer:': CardType.freelancer,
+      'Referenced Business:': CardType.business,
+      'Referenced Job Offer:': CardType.job,
+      'Referenced Job:': CardType.job,
+    };
+    for (final entry in prefixes.entries) {
+      if (body.startsWith(entry.key)) {
+        final title = body.replaceFirst(entry.key, '').trim();
+        return '${entry.value.trLabel(context)}: $title';
+      }
     }
     return body;
   }

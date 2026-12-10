@@ -7,10 +7,14 @@ import 'login_screen.dart';
 import 'my_cards_screen.dart';
 import 'models/user_model.dart';
 import 'screens/about_us_screen.dart';
+import 'screens/coins_screen.dart';
 import 'screens/help_support_screen.dart';
 import 'screens/my_profile_screen.dart';
+import 'screens/privacy_settings_screen.dart';
+import 'screens/refer_earn_screen.dart';
 import 'screens/saved_cards_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/subscriptions_screen.dart';
 import 'services/auth_service.dart';
 import 'services/profile_service.dart';
 import 'widgets/user_avatar.dart';
@@ -154,7 +158,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      context.tr('manage_live_works_desc'),
+                      context.tr('create_edit_cards_desc'),
                       style: const TextStyle(
                         fontSize: 14,
                         color: Colors.white70,
@@ -199,7 +203,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                         iconBg: isDark ? const Color(0xFF075985) : const Color(0xFFE0F2FE),
                         iconColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         title: context.tr('my_cards'),
-                        subtitle: context.tr('manage_live_works_desc'),
+                        subtitle: context.tr('create_edit_cards_desc'),
                         onTap: () async {
                           if (!AuthService.isLoggedIn()) {
                             final result = await Navigator.push(
@@ -244,6 +248,84 @@ class ProfileScreenState extends State<ProfileScreen> {
                     _buildMenuGroup(context, [
                       _buildMenuItem(
                         context: context,
+                        icon: Icons.monetization_on_outlined,
+                        iconBg: isDark ? const Color(0xFF78350F) : const Color(0xFFFEF3C7),
+                        iconColor: isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
+                        title: context.tr('nexa_coins'),
+                        subtitle: AuthService.isLoggedIn()
+                            ? '${_user?.coinsBalance ?? 0} ${context.tr('coins_available_redeem')}'
+                            : context.tr('earn_redeem_gift_cards_desc'),
+                        onTap: () async {
+                          if (!AuthService.isLoggedIn()) {
+                            final result = await Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const LoginScreen()),
+                            );
+                            if (result == true) _loadProfile();
+                            return;
+                          }
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (context) => const CoinsScreen()),
+                          );
+                          _loadProfile();
+                        },
+                      ),
+                      _buildMenuItem(
+                        context: context,
+                        icon: Icons.group_add_outlined,
+                        iconBg: isDark ? const Color(0xFF064E3B) : const Color(0xFFDCFCE7),
+                        iconColor: isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A),
+                        title: context.tr('refer_and_earn'),
+                        subtitle: context.tr('invite_friends_earn_coins_desc'),
+                        onTap: () async {
+                          if (!AuthService.isLoggedIn()) {
+                            final result = await Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const LoginScreen()),
+                            );
+                            if (result == true) _loadProfile();
+                            return;
+                          }
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (context) => const ReferEarnScreen()),
+                          );
+                          _loadProfile();
+                        },
+                        showDivider: false,
+                      ),
+                    ]),
+                    const SizedBox(height: 16),
+
+                    _buildMenuGroup(context, [
+                      _buildMenuItem(
+                        context: context,
+                        icon: Icons.workspace_premium_outlined,
+                        iconBg: isDark ? const Color(0xFF064E3B) : const Color(0xFFD1FAE5),
+                        iconColor: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                        title: context.tr('subscriptions'),
+                        subtitle: AuthService.isLoggedIn() && (_user?.activePlanTitle?.isNotEmpty == true)
+                            ? '${_user!.activePlanTitle} • ${context.tr('subscriptions_desc')}'
+                            : context.tr('subscriptions_desc'),
+                        onTap: () async {
+                          if (!AuthService.isLoggedIn()) {
+                            final result = await Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const LoginScreen()),
+                            );
+                            if (result == true) _loadProfile();
+                            return;
+                          }
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (context) => const SubscriptionsScreen()),
+                          );
+                          _loadProfile();
+                        },
+                      ),
+                      _buildMenuItem(
+                        context: context,
                         icon: Icons.settings_outlined,
                         iconBg: isDark ? const Color(0xFF134E4A) : const Color(0xFFE6F4F1),
                         iconColor: primaryDark,
@@ -253,6 +335,20 @@ class ProfileScreenState extends State<ProfileScreen> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(builder: (context) => const SettingsScreen()),
+                          );
+                        },
+                      ),
+                      _buildMenuItem(
+                        context: context,
+                        icon: Icons.shield_outlined,
+                        iconBg: isDark ? const Color(0xFF78350F) : const Color(0xFFFEF3C7),
+                        iconColor: isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
+                        title: context.tr('privacy_location'),
+                        subtitle: context.tr('privacy_manage_desc'),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (context) => const PrivacySettingsScreen()),
                           );
                         },
                       ),
@@ -410,7 +506,7 @@ class ProfileScreenState extends State<ProfileScreen> {
   Widget _buildStatCardsRow(BuildContext context) {
     return Row(
       children: [
-        _buildStatCard(context, context.tr('live_work'), context.tr('active'), onTap: () async {
+        _buildStatCard(context, context.tr('my_cards'), context.tr('active'), onTap: () async {
           if (!AuthService.isLoggedIn()) {
             final result = await Navigator.push(
               context,
@@ -512,7 +608,12 @@ class ProfileScreenState extends State<ProfileScreen> {
         ],
         border: Border.all(color: AppTheme.border(context)),
       ),
-      child: Column(children: items),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: items),
+      ),
     );
   }
 
@@ -583,54 +684,59 @@ class ProfileScreenState extends State<ProfileScreen> {
               : (isDark ? const Color(0xFF065F46) : const Color(0xFFDCFCE7)),
         ),
       ),
-      child: ListTile(
-        onTap: () async {
-          if (loggedIn) {
-            _showLogoutDialog(context);
-          } else {
-            final result = await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const LoginScreen()),
-            );
-            if (result == true) {
-              _loadProfile();
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          onTap: () async {
+            if (loggedIn) {
+              _showLogoutDialog(context);
+            } else {
+              final result = await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const LoginScreen()),
+              );
+              if (result == true) {
+                _loadProfile();
+              }
             }
-          }
-        },
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: loggedIn
-                ? (isDark ? const Color(0xFF7F1D1D) : const Color(0xFFFEE2E2))
-                : (isDark ? const Color(0xFF064E3B) : const Color(0xFFDCFCE7)),
-            borderRadius: BorderRadius.circular(12),
+          },
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: loggedIn
+                  ? (isDark ? const Color(0xFF7F1D1D) : const Color(0xFFFEE2E2))
+                  : (isDark ? const Color(0xFF064E3B) : const Color(0xFFDCFCE7)),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              loggedIn ? Icons.logout_rounded : Icons.login_rounded,
+              color: loggedIn
+                  ? (isDark ? const Color(0xFFF87171) : const Color(0xFFEF4444))
+                  : (isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A)),
+              size: 20,
+            ),
           ),
-          child: Icon(
-            loggedIn ? Icons.logout_rounded : Icons.login_rounded,
-            color: loggedIn
-                ? (isDark ? const Color(0xFFF87171) : const Color(0xFFEF4444))
-                : (isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A)),
-            size: 20,
+          title: Text(
+            loggedIn ? context.tr('logout') : context.tr('sign_in_register'),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: loggedIn
+                  ? (isDark ? const Color(0xFFF87171) : const Color(0xFFEF4444))
+                  : (isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A)),
+            ),
           ),
-        ),
-        title: Text(
-          loggedIn ? context.tr('logout') : context.tr('sign_in_register'),
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.bold,
-            color: loggedIn
-                ? (isDark ? const Color(0xFFF87171) : const Color(0xFFEF4444))
-                : (isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A)),
-          ),
-        ),
-        subtitle: Text(
-          loggedIn
-              ? context.tr('sign_out_device_desc')
-              : context.tr('sign_in_post_cards_desc'),
-          style: TextStyle(
-            fontSize: 12,
-            color: AppTheme.textSecondary(context),
+          subtitle: Text(
+            loggedIn
+                ? context.tr('sign_out_device_desc')
+                : context.tr('sign_in_post_cards_desc'),
+            style: TextStyle(
+              fontSize: 12,
+              color: AppTheme.textSecondary(context),
+            ),
           ),
         ),
       ),

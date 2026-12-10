@@ -14,6 +14,7 @@ class CardReviewsScreen extends StatefulWidget {
   final String cardTitle;
   final double averageRating;
   final List<CardReviewModel> reviews;
+  final int cardTypeInt;
 
   const CardReviewsScreen({
     super.key,
@@ -22,6 +23,7 @@ class CardReviewsScreen extends StatefulWidget {
     required this.cardTitle,
     required this.averageRating,
     required this.reviews,
+    this.cardTypeInt = 1,
   });
 
   @override
@@ -210,7 +212,7 @@ class _CardReviewsScreenState extends State<CardReviewsScreen> {
                         final response = await LiveWorkService.addReview(
                           ownerUserId: widget.ownerUserId,
                           cardId: existing?.cardId ?? widget.cardId,
-                          cardTypeInt: existing?.cardType ?? 0,
+                          cardTypeInt: existing?.cardType ?? widget.cardTypeInt,
                           rating: selectedRating,
                           review: text,
                         );

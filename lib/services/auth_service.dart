@@ -47,6 +47,7 @@ class AuthService {
     required String email,
     String? phone,
     required String password,
+    String? referralCode,
   }) async {
     final response = await ApiService.post(
       ApiConfig.register,
@@ -56,6 +57,8 @@ class AuthService {
         'phone': phone,
         'password': password,
         'password_confirmation': password,
+        if (referralCode != null && referralCode.trim().isNotEmpty)
+          'referral_code': referralCode.trim().toUpperCase(),
         'account_type': 'normal',
         'device_name': 'QuickMate Mobile App',
       },

@@ -17,6 +17,7 @@ class _SignupScreenState extends State<SignupScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _referralController = TextEditingController();
   bool _isLoading = false;
   bool _obscurePassword = true;
 
@@ -26,6 +27,7 @@ class _SignupScreenState extends State<SignupScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
+    _referralController.dispose();
     super.dispose();
   }
 
@@ -34,6 +36,7 @@ class _SignupScreenState extends State<SignupScreen> {
     final email = _emailController.text.trim();
     final phone = _phoneController.text.trim();
     final password = _passwordController.text.trim();
+    final referralCode = _referralController.text.trim().toUpperCase();
 
     if (name.isEmpty || email.isEmpty || password.isEmpty) {
       AppDialogs.showToastModal(
@@ -55,6 +58,7 @@ class _SignupScreenState extends State<SignupScreen> {
       email: email,
       phone: phone.isNotEmpty ? phone : null,
       password: password,
+      referralCode: referralCode.isNotEmpty ? referralCode : null,
     );
 
     if (!mounted) return;
@@ -223,6 +227,12 @@ class _SignupScreenState extends State<SignupScreen> {
                             hintText: context.tr('password'),
                             icon: Icons.lock_outline,
                             isPassword: true,
+                          ),
+                          const SizedBox(height: 10),
+                          _buildTextField(
+                            controller: _referralController,
+                            hintText: context.tr('referral_code_optional'),
+                            icon: Icons.card_giftcard_outlined,
                           ),
                           const SizedBox(height: 20),
                           _buildPrimaryButton(

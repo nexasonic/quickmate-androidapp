@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import '../card_detail_screen.dart';
 import '../chat_detail_screen.dart';
-import '../core/api_config.dart';
-import '../core/api_service.dart';
 import '../core/app_dialogs.dart';
 import '../core/app_language.dart';
 import '../core/app_theme.dart';
 import '../login_screen.dart';
+import '../models/card_type.dart';
 import '../models/live_work_card_model.dart';
 import '../services/auth_service.dart';
 import '../services/live_work_service.dart';
@@ -21,6 +20,7 @@ class SavedCardsScreen extends StatefulWidget {
 
 class _SavedCardsScreenState extends State<SavedCardsScreen> {
   bool _isLoading = true;
+  CardType? _selectedType; // null = All saved types
   List<LiveWorkCardModel> _savedCards = [];
 
   @override
@@ -34,39 +34,32 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
       _isLoading = true;
     });
 
-    final response = await ApiService.get('${ApiConfig.savedCards}?card_type=1');
-
+    final parsedCards = await LiveWorkService.fetchSavedCards(cardType: _selectedType);
     if (!mounted) return;
 
-    if (response.success && response.data != null) {
-      final List list = response.data is List ? response.data : (response.data['data'] ?? []);
-      final parsedCards = list
-          .where((item) => item is Map<String, dynamic> && (item['card_type'] == 'live_work' || item['card_type_id'] == 1 || item['card_type'] == null || item['card_type_id'] == null))
-          .map((item) => LiveWorkCardModel.fromJson(item as Map<String, dynamic>))
+    setState(() {
+      _savedCards = parsedCards
           .where((card) => card.isActive && !card.isExpired && !card.isPaused)
           .toList();
-
-      setState(() {
-        _savedCards = parsedCards;
-        _isLoading = false;
-      });
-    } else {
-      setState(() {
-        _savedCards = [];
-        _isLoading = false;
-      });
-    }
+      _isLoading = false;
+    });
   }
 
   Future<void> _removeBookmark(LiveWorkCardModel card) async {
-    final int originalIndex = _savedCards.indexWhere((c) => c.id == card.id);
+    final targetType = card.resolvedCardType;
+    final int originalIndex = _savedCards.indexWhere(
+      (c) => c.id == card.id && c.resolvedCardType == targetType,
+    );
     if (originalIndex != -1) {
       setState(() {
         _savedCards.removeAt(originalIndex);
       });
     }
 
-    final response = await LiveWorkService.toggleSavedCard(card.id, cardType: 1);
+    final response = await LiveWorkService.toggleSavedCard(
+      card.id,
+      cardType: targetType.typeId,
+    );
     if (!mounted) return;
 
     if (response.success) {
@@ -196,21 +189,91 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _fetchSavedCards,
-        color: primaryDark,
-        child: _isLoading
-            ? Center(child: CircularProgressIndicator(color: primaryDark))
-            : visibleSavedCards.isEmpty
-                ? _buildEmptyState()
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: visibleSavedCards.length,
-                    itemBuilder: (context, index) {
-                      final card = visibleSavedCards[index];
-                      return _buildInformativeSavedCardItem(card);
-                    },
-                  ),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              color: AppTheme.surface(context),
+              border: Border(bottom: BorderSide(color: AppTheme.border(context))),
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  _buildSavedTypeChip(null, context.tr('all'), Icons.bookmarks_rounded, primaryDark),
+                  ...CardType.discoverOrder.map((t) {
+                    final accent = t.isLiveWork ? primaryDark : t.accentColor;
+                    return _buildSavedTypeChip(t, t.trPluralLabel(context), t.icon, accent);
+                  }),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _fetchSavedCards,
+              color: primaryDark,
+              child: _isLoading
+                  ? Center(child: CircularProgressIndicator(color: primaryDark))
+                  : visibleSavedCards.isEmpty
+                      ? _buildEmptyState()
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: visibleSavedCards.length,
+                          itemBuilder: (context, index) {
+                            final card = visibleSavedCards[index];
+                            return _buildInformativeSavedCardItem(card);
+                          },
+                        ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSavedTypeChip(
+    CardType? type,
+    String label,
+    IconData icon,
+    Color accent,
+  ) {
+    final bool selected = _selectedType == type;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: InkWell(
+        onTap: () {
+          if (_selectedType == type) return;
+          setState(() => _selectedType = type);
+          _fetchSavedCards();
+        },
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected ? accent : AppTheme.subtleBackground(context),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: selected ? accent : AppTheme.border(context)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13.5, color: selected ? Colors.white : accent),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.w600,
+                  color: selected ? Colors.white : AppTheme.textPrimary(context),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -252,6 +315,8 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
   Widget _buildInformativeSavedCardItem(LiveWorkCardModel card) {
     final primaryDark = AppTheme.primary(context);
     final isDark = AppTheme.isDark(context);
+    final cardType = card.resolvedCardType;
+    final accent = cardType.isLiveWork ? primaryDark : cardType.accentColor;
     final coverImage = card.thumbnailUrl ?? (card.images.isNotEmpty ? card.images.first : null);
     final owner = card.user;
     final String providerName = owner?.name ?? context.tr('service_provider');
@@ -319,27 +384,26 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                       ),
                     ),
 
-                    // Category Pill Bottom Left
-                    if (card.category != null)
-                      Positioned(
-                        bottom: 6,
-                        left: 6,
-                        right: 6,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: primaryDark.withValues(alpha: 0.9),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            card.category!.name,
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
-                          ),
+                    // Category / Type Pill Bottom Left
+                    Positioned(
+                      bottom: 6,
+                      left: 6,
+                      right: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          card.category?.name ?? cardType.trLabel(context),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -416,9 +480,27 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                     ),
                     const SizedBox(height: 4),
 
-                    // Price Pill & Status Badge Row
-                    Row(
+                    // Type Pill + Price Pill & Status Badge Row
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: cardType.lightBgColor,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            cardType.trLabel(context),
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.bold,
+                              color: accent,
+                            ),
+                          ),
+                        ),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
@@ -434,7 +516,6 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
@@ -502,7 +583,12 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                     onPressed: () async {
                       await Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (context) => CardDetailScreen(card: card)),
+                        MaterialPageRoute(
+                          builder: (context) => CardDetailScreen(
+                            card: card,
+                            cardType: card.canonicalCardTypeSlug,
+                          ),
+                        ),
                       );
                       if (mounted) {
                         _fetchSavedCards();

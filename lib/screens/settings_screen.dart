@@ -6,7 +6,6 @@ import '../core/storage_service.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 import '../services/profile_service.dart';
-import 'privacy_settings_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -308,43 +307,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     if (AuthService.isLoggedIn()) {
                       await ProfileService.updateProfile(notifPromotions: val);
                     }
-                  },
-                ),
-              ]),
-              const SizedBox(height: 20),
-
-              // Privacy & Location Settings (Dedicated Sub-screen)
-              _buildSectionHeader(context.tr('privacy_location'), context),
-              _buildCardGroup(context, [
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppTheme.isDark(context)
-                          ? primaryDark.withValues(alpha: 0.2)
-                          : primaryDark.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.shield_outlined, color: primaryDark, size: 20),
-                  ),
-                  title: Text(
-                    context.tr('privacy_location'),
-                    style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context)),
-                  ),
-                  subtitle: Text(
-                    context.tr('privacy_manage_desc'),
-                    style: TextStyle(color: AppTheme.textSecondary(context)),
-                  ),
-                  trailing: Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary(context)),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => const PrivacySettingsScreen()),
-                    ).then((_) {
-                      if (mounted) {
-                        setState(() => _loadLocalSettings());
-                      }
-                    });
                   },
                 ),
               ]),

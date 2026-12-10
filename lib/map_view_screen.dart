@@ -8,6 +8,7 @@ import 'core/api_config.dart';
 import 'core/api_service.dart';
 import 'core/app_language.dart';
 import 'core/app_theme.dart';
+import 'models/card_type.dart';
 import 'models/live_work_card_model.dart';
 import 'models/user_model.dart';
 import 'my_cards_screen.dart';
@@ -33,6 +34,8 @@ class MapPinModel {
   final int status;
   final String? expiresAt;
   final bool isExpiredFlag;
+
+  CardType get resolvedCardType => CardType.tryParse(type) ?? CardType.liveWork;
 
   MapPinModel({
     required this.id,
@@ -318,6 +321,7 @@ class MapViewScreenState extends State<MapViewScreen> {
   Future<void> refresh() => _fetchMapPins();
 
   bool _isLoading = true;
+  CardType? _selectedTypeFilter; // null = All card types
   List<MapPinModel> _pins = [];
   List<UserMapPinGroup> _userGroups = [];
   UserMapPinGroup? _selectedGroup;
@@ -383,6 +387,7 @@ class MapViewScreenState extends State<MapViewScreen> {
       _centerLocation = LatLng(lat, lng);
     }
 
+    final typeParam = _selectedTypeFilter?.snakeSlug ?? 'all';
     String mapApiUrl;
     if (bounds != null) {
       final swLat = bounds.southWest.latitude;
@@ -390,9 +395,9 @@ class MapViewScreenState extends State<MapViewScreen> {
       final neLat = bounds.northEast.latitude;
       final neLng = bounds.northEast.longitude;
       final effectiveZoom = _currentZoom < 13.0 ? 13.0 : _currentZoom;
-      mapApiUrl = '${ApiConfig.baseUrl}/map/cards?sw_lat=$swLat&sw_lng=$swLng&ne_lat=$neLat&ne_lng=$neLng&zoom=$effectiveZoom&type=live_work';
+      mapApiUrl = '${ApiConfig.baseUrl}/map/cards?sw_lat=$swLat&sw_lng=$swLng&ne_lat=$neLat&ne_lng=$neLng&zoom=$effectiveZoom&type=$typeParam';
     } else {
-      mapApiUrl = '${ApiConfig.baseUrl}/map/cards?lat=$lat&lng=$lng&radius=500&type=live_work';
+      mapApiUrl = '${ApiConfig.baseUrl}/map/cards?lat=$lat&lng=$lng&radius=500&type=$typeParam';
     }
 
     final mapResponse = await ApiService.get(
@@ -569,8 +574,7 @@ class MapViewScreenState extends State<MapViewScreen> {
       user: initialOwner,
     );
 
-    final normalizedCardType =
-        (pin.type.isEmpty || pin.type == 'multi') ? 'live-work' : pin.type.replaceAll('_', '-');
+    final normalizedCardType = pin.resolvedCardType.apiSlug;
 
     Navigator.push(
       context,
@@ -692,6 +696,33 @@ class MapViewScreenState extends State<MapViewScreen> {
                     ),
                   ),
 
+                  // 6-Type Map Filter Strip
+                  SizedBox(
+                    height: 38,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      children: [
+                        _buildMapTypeChip(
+                          type: null,
+                          label: context.tr('all'),
+                          icon: Icons.layers_rounded,
+                          accent: primaryDark,
+                        ),
+                        ...CardType.discoverOrder.map((t) {
+                          final accent = t.isLiveWork ? primaryDark : t.accentColor;
+                          return _buildMapTypeChip(
+                            type: t,
+                            label: t.trLabel(context),
+                            icon: t.icon,
+                            accent: accent,
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+
                   // Real Interactive OpenStreetMap Canvas
                   Expanded(
                     child: _isLoading
@@ -719,6 +750,10 @@ class MapViewScreenState extends State<MapViewScreen> {
                                       final isYou = group.isCurrentUser || group.userName == 'YOU';
                                       final isSelected = _selectedGroup?.userName == group.userName &&
                                           _selectedGroup?.latitude == group.latitude;
+                                      final primaryPinType = group.primaryCard?.resolvedCardType ?? CardType.liveWork;
+                                      final pinAccent = isYou
+                                          ? const Color(0xFF094943)
+                                          : (primaryPinType.isLiveWork ? primaryDark : primaryPinType.accentColor);
                                       final avatar = group.userAvatar ?? (group.cards.isNotEmpty ? group.primaryCard?.thumbnailUrl : null);
 
                                       return Marker(
@@ -741,9 +776,7 @@ class MapViewScreenState extends State<MapViewScreen> {
                                                     duration: const Duration(milliseconds: 200),
                                                     padding: const EdgeInsets.all(2.5),
                                                     decoration: BoxDecoration(
-                                                      color: isYou
-                                                          ? const Color(0xFF094943)
-                                                          : (isSelected ? const Color(0xFF10B981) : primaryDark),
+                                                      color: isSelected ? const Color(0xFF10B981) : pinAccent,
                                                       shape: BoxShape.circle,
                                                       border: Border.all(
                                                         color: isYou ? const Color(0xFF10B981) : Colors.white,
@@ -1211,9 +1244,54 @@ class MapViewScreenState extends State<MapViewScreen> {
     );
   }
 
+  Widget _buildMapTypeChip({
+    required CardType? type,
+    required String label,
+    required IconData icon,
+    required Color accent,
+  }) {
+    final bool selected = _selectedTypeFilter == type;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: InkWell(
+        onTap: () {
+          if (_selectedTypeFilter == type) return;
+          setState(() => _selectedTypeFilter = type);
+          _fetchMapPins();
+        },
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected ? accent : AppTheme.surface(context),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: selected ? accent : AppTheme.border(context)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13.5, color: selected ? Colors.white : accent),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.w600,
+                  color: selected ? Colors.white : AppTheme.textPrimary(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSingleCardItem(MapPinModel pin) {
     final isDark = AppTheme.isDark(context);
     final primaryColor = AppTheme.primary(context);
+    final pinType = pin.resolvedCardType;
+    final pinAccent = pinType.isLiveWork ? primaryColor : pinType.accentColor;
     final distanceColor = isDark ? const Color(0xFF34D399) : const Color(0xFF094943);
     final priceColor = isDark ? const Color(0xFF4ADE80) : const Color(0xFF166534);
 
@@ -1232,15 +1310,15 @@ class MapViewScreenState extends State<MapViewScreen> {
                     errorBuilder: (context, error, stackTrace) => Container(
                       width: 56,
                       height: 56,
-                      color: isDark ? const Color(0xFF0F2925) : const Color(0xFFE6F4F1),
-                      child: Icon(Icons.work_outline_rounded, color: primaryColor, size: 24),
+                      color: isDark ? const Color(0xFF0F2925) : pinType.lightBgColor,
+                      child: Icon(pinType.icon, color: pinAccent, size: 24),
                     ),
                   )
                 : Container(
                     width: 56,
                     height: 56,
-                    color: isDark ? const Color(0xFF0F2925) : const Color(0xFFE6F4F1),
-                    child: Icon(Icons.work_outline_rounded, color: primaryColor, size: 24),
+                    color: isDark ? const Color(0xFF0F2925) : pinType.lightBgColor,
+                    child: Icon(pinType.icon, color: pinAccent, size: 24),
                   ),
           ),
           const SizedBox(width: 12),
@@ -1249,6 +1327,26 @@ class MapViewScreenState extends State<MapViewScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: pinType.lightBgColor,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        pinType.trLabel(context),
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.bold,
+                          color: pinAccent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
                 Text(
                   pin.title,
                   style: TextStyle(

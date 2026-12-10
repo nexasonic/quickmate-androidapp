@@ -1,0 +1,924 @@
+import 'package:flutter/material.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
+import '../core/api_config.dart';
+import '../core/app_dialogs.dart';
+import '../core/app_language.dart';
+import '../core/app_theme.dart';
+import '../login_screen.dart';
+import '../models/subscription_models.dart';
+import '../services/auth_service.dart';
+import '../services/subscription_service.dart';
+
+class SubscriptionsScreen extends StatefulWidget {
+  const SubscriptionsScreen({super.key});
+
+  @override
+  State<SubscriptionsScreen> createState() => _SubscriptionsScreenState();
+}
+
+class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
+  bool _isLoading = true;
+  bool _isProcessing = false;
+  SubscriptionOverview? _overview;
+  int? _pendingPlanId;
+  late Razorpay _razorpay;
+
+  @override
+  void initState() {
+    super.initState();
+    _razorpay = Razorpay();
+    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
+    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
+    _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
+
+    if (AuthService.isLoggedIn()) {
+      _loadOverview();
+    } else {
+      _isLoading = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _razorpay.clear();
+    super.dispose();
+  }
+
+  Future<void> _loadOverview() async {
+    setState(() => _isLoading = true);
+    final data = await SubscriptionService.fetchOverview();
+    if (!mounted) return;
+    setState(() {
+      _overview = data;
+      _isLoading = false;
+    });
+  }
+
+  Future<void> _handlePaymentSuccess(PaymentSuccessResponse response) async {
+    final planId = _pendingPlanId;
+    if (planId == null) return;
+
+    setState(() => _isProcessing = true);
+    final verifyRes = await SubscriptionService.verifyPayment(
+      planId: planId,
+      paymentId: response.paymentId ?? '',
+      orderId: response.orderId,
+      signature: response.signature,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _isProcessing = false;
+      _pendingPlanId = null;
+    });
+
+    await _loadOverview();
+    if (!mounted) return;
+
+    if (verifyRes.success) {
+      AppDialogs.showSuccessModal(
+        context,
+        title: context.tr('subscription_activated'),
+        message: verifyRes.message,
+      );
+    } else {
+      AppDialogs.showToastModal(
+        context,
+        message: verifyRes.message.isNotEmpty
+            ? verifyRes.message
+            : context.tr('payment_not_completed'),
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
+    }
+  }
+
+  void _handlePaymentError(PaymentFailureResponse response) {
+    if (!mounted) return;
+    setState(() {
+      _isProcessing = false;
+      _pendingPlanId = null;
+    });
+    AppDialogs.showToastModal(
+      context,
+      message: response.message?.isNotEmpty == true
+          ? response.message!
+          : context.tr('payment_not_completed'),
+      icon: Icons.error_outline_rounded,
+      iconColor: Colors.redAccent,
+    );
+  }
+
+  void _handleExternalWallet(ExternalWalletResponse response) {
+    debugPrint('External wallet selected: ${response.walletName}');
+  }
+
+  Future<void> _handleSelectPlan(SubscriptionPlanItem plan) async {
+    if (!plan.canSelect || _isProcessing) return;
+
+    if (plan.isFree) {
+      setState(() => _isProcessing = true);
+      final res = await SubscriptionService.subscribeFree(plan.id);
+      if (!mounted) return;
+      setState(() => _isProcessing = false);
+      await _loadOverview();
+      if (!mounted) return;
+      if (res.success) {
+        AppDialogs.showSuccessModal(
+          context,
+          title: context.tr('subscription_activated'),
+          message: res.message,
+        );
+      } else {
+        AppDialogs.showToastModal(
+          context,
+          message: res.message,
+          icon: Icons.error_outline_rounded,
+          iconColor: Colors.redAccent,
+        );
+      }
+      return;
+    }
+
+    setState(() {
+      _isProcessing = true;
+      _pendingPlanId = plan.id;
+    });
+
+    final initRes = await SubscriptionService.initiatePayment(plan.id);
+    if (!mounted) return;
+
+    if (!initRes.success || initRes.data is! Map<String, dynamic>) {
+      setState(() {
+        _isProcessing = false;
+        _pendingPlanId = null;
+      });
+      AppDialogs.showToastModal(
+        context,
+        message: initRes.message.isNotEmpty
+            ? initRes.message
+            : context.tr('payment_not_completed'),
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
+      return;
+    }
+
+    final data = initRes.data as Map<String, dynamic>;
+    final keyId = data['key_id']?.toString().trim() ?? '';
+    final orderId = data['order_id']?.toString() ?? '';
+    final amountPaise = (data['amount'] as num?)?.toInt() ?? (plan.amount * 100).round();
+    final currency = data['currency']?.toString() ?? 'INR';
+    final userMap = data['user'] is Map<String, dynamic>
+        ? data['user'] as Map<String, dynamic>
+        : <String, dynamic>{};
+
+    if (keyId.isEmpty) {
+      setState(() {
+        _isProcessing = false;
+        _pendingPlanId = null;
+      });
+      AppDialogs.showToastModal(
+        context,
+        message: 'Razorpay key ID is not configured on the server.',
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
+      return;
+    }
+
+    final options = <String, dynamic>{
+      'key': keyId,
+      'amount': amountPaise,
+      'currency': currency,
+      'name': ApiConfig.payeeName,
+      'description': '${plan.title} Subscription',
+      if (orderId.isNotEmpty) 'order_id': orderId,
+      'prefill': {
+        'name': userMap['name']?.toString() ?? '',
+        'email': userMap['email']?.toString() ?? '',
+        if ((userMap['phone']?.toString() ?? '').isNotEmpty)
+          'contact': userMap['phone'].toString(),
+      },
+      'theme': {'color': '#094943'},
+    };
+
+    try {
+      setState(() => _isProcessing = false);
+      _razorpay.open(options);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+          _pendingPlanId = null;
+        });
+        AppDialogs.showToastModal(
+          context,
+          message: context.tr('payment_not_completed'),
+          icon: Icons.error_outline_rounded,
+          iconColor: Colors.redAccent,
+        );
+      }
+    }
+  }
+
+  Future<void> _showHistorySheet() async {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.surface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => FutureBuilder<SubscriptionHistoryData?>(
+        future: SubscriptionService.fetchHistory(),
+        builder: (ctx, snapshot) {
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * 0.72,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppTheme.border(ctx),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      context.tr('subscription_history'),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textPrimary(ctx),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: snapshot.connectionState == ConnectionState.waiting
+                          ? Center(child: CircularProgressIndicator(color: AppTheme.primary(ctx)))
+                          : (!snapshot.hasData ||
+                                  (snapshot.data!.subscriptions.isEmpty &&
+                                      snapshot.data!.transactions.isEmpty))
+                              ? Center(
+                                  child: Text(
+                                    'No subscription or payment history yet.',
+                                    style: TextStyle(color: AppTheme.textSecondary(ctx)),
+                                  ),
+                                )
+                              : ListView(
+                                  children: [
+                                    if (snapshot.data!.subscriptions.isNotEmpty) ...[
+                                      Text(
+                                        'Plans',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppTheme.textSecondary(ctx),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      ...snapshot.data!.subscriptions.map((sub) => Container(
+                                            margin: const EdgeInsets.only(bottom: 8),
+                                            padding: const EdgeInsets.all(12),
+                                            decoration: BoxDecoration(
+                                              color: AppTheme.background(ctx),
+                                              borderRadius: BorderRadius.circular(14),
+                                              border: Border.all(color: AppTheme.border(ctx)),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      Text(
+                                                        sub.planTitle,
+                                                        style: TextStyle(
+                                                          fontWeight: FontWeight.bold,
+                                                          color: AppTheme.textPrimary(ctx),
+                                                        ),
+                                                      ),
+                                                      const SizedBox(height: 2),
+                                                      Text(
+                                                        '${sub.startsAtHuman} • ${sub.expiresAtHuman}',
+                                                        style: TextStyle(
+                                                          fontSize: 11.5,
+                                                          color: AppTheme.textSecondary(ctx),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                                  decoration: BoxDecoration(
+                                                    color: sub.status == 'active'
+                                                        ? const Color(0xFFDCFCE7)
+                                                        : AppTheme.border(ctx).withValues(alpha: 0.35),
+                                                    borderRadius: BorderRadius.circular(10),
+                                                  ),
+                                                  child: Text(
+                                                    sub.status.toUpperCase(),
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: sub.status == 'active'
+                                                          ? const Color(0xFF166534)
+                                                          : AppTheme.textSecondary(ctx),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          )),
+                                      const SizedBox(height: 14),
+                                    ],
+                                    if (snapshot.data!.transactions.isNotEmpty) ...[
+                                      Text(
+                                        'Payments',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppTheme.textSecondary(ctx),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      ...snapshot.data!.transactions.map((tx) => Container(
+                                            margin: const EdgeInsets.only(bottom: 8),
+                                            padding: const EdgeInsets.all(12),
+                                            decoration: BoxDecoration(
+                                              color: AppTheme.background(ctx),
+                                              borderRadius: BorderRadius.circular(14),
+                                              border: Border.all(color: AppTheme.border(ctx)),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      Text(
+                                                        '${tx.planTitle} • ₹${tx.amount.toStringAsFixed(2)}',
+                                                        style: TextStyle(
+                                                          fontWeight: FontWeight.bold,
+                                                          color: AppTheme.textPrimary(ctx),
+                                                        ),
+                                                      ),
+                                                      const SizedBox(height: 2),
+                                                      Text(
+                                                        '${tx.razorpayPaymentId ?? tx.razorpayOrderId ?? '#${tx.id}'} • ${tx.createdAtHuman}',
+                                                        style: TextStyle(
+                                                          fontSize: 11,
+                                                          color: AppTheme.textSecondary(ctx),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                Text(
+                                                  tx.status.toUpperCase(),
+                                                  style: TextStyle(
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: tx.status == 'successful'
+                                                        ? const Color(0xFF16A34A)
+                                                        : (tx.status == 'failed' ? Colors.redAccent : Colors.orange),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          )),
+                                    ],
+                                  ],
+                                ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final primaryDark = AppTheme.primary(context);
+    final isDark = AppTheme.isDark(context);
+
+    if (!AuthService.isLoggedIn()) {
+      return Scaffold(
+        backgroundColor: AppTheme.background(context),
+        appBar: AppBar(
+          title: Text(context.tr('subscriptions')),
+          backgroundColor: primaryDark,
+          foregroundColor: Colors.white,
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.workspace_premium_rounded, size: 56, color: primaryDark),
+                const SizedBox(height: 16),
+                Text(
+                  context.tr('sign_in_required'),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary(context),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  context.tr('subscriptions_desc'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppTheme.textSecondary(context)),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: primaryDark),
+                  onPressed: () async {
+                    final ok = await Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    );
+                    if (ok == true) _loadOverview();
+                  },
+                  child: Text(context.tr('login'), style: const TextStyle(color: Colors.white)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: AppTheme.background(context),
+      appBar: AppBar(
+        backgroundColor: isDark ? const Color(0xFF042F2E) : const Color(0xFF064E3B),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        title: Text(
+          context.tr('subscriptions'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        actions: [
+          IconButton(
+            tooltip: context.tr('subscription_history'),
+            icon: const Icon(Icons.history_rounded),
+            onPressed: _showHistorySheet,
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _loadOverview,
+          ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          _isLoading
+              ? Center(child: CircularProgressIndicator(color: primaryDark))
+              : _overview == null
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Unable to load subscription plans.',
+                            style: TextStyle(color: AppTheme.textSecondary(context)),
+                          ),
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            onPressed: _loadOverview,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _loadOverview,
+                      color: primaryDark,
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                        children: [
+                          _buildCurrentPlanBanner(context, _overview!),
+                          const SizedBox(height: 16),
+                          if (_overview!.usage.isNotEmpty) ...[
+                            _buildUsageCard(context, _overview!),
+                            const SizedBox(height: 20),
+                          ],
+                          Text(
+                            '${_overview!.accountTypeLabel} Plans',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.textPrimary(context),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Subscribe or upgrade to unlock higher card limits.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppTheme.textSecondary(context),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          if (_overview!.plans.isEmpty)
+                            Container(
+                              padding: const EdgeInsets.all(24),
+                              decoration: BoxDecoration(
+                                color: AppTheme.surface(context),
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: AppTheme.border(context)),
+                              ),
+                              child: Text(
+                                'No plans are currently published for your account type.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: AppTheme.textSecondary(context)),
+                              ),
+                            )
+                          else
+                            ..._overview!.plans.map((p) => _buildPlanCard(context, p)),
+                        ],
+                      ),
+                    ),
+          if (_isProcessing)
+            Container(
+              color: Colors.black.withValues(alpha: 0.35),
+              child: Center(
+                child: CircularProgressIndicator(color: primaryDark),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCurrentPlanBanner(BuildContext context, SubscriptionOverview overview) {
+    final active = overview.activeSubscription;
+    final isDark = AppTheme.isDark(context);
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: active != null
+              ? (isDark
+                  ? [const Color(0xFF042F2E), const Color(0xFF0F172A)]
+                  : [const Color(0xFF064E3B), const Color(0xFF0D9488)])
+              : [const Color(0xFF991B1B), const Color(0xFFDC2626)],
+        ),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 22),
+              const SizedBox(width: 8),
+              Text(
+                active != null ? context.tr('current_plan') : context.tr('no_active_plan'),
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white70,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            active?.title ?? 'No Active Subscription',
+            style: const TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (active != null)
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                _bannerPill(Icons.schedule_rounded, active.expiryLabel),
+                _bannerPill(
+                  active.adsEnabled ? Icons.campaign_outlined : Icons.auto_awesome_rounded,
+                  active.adsLabel,
+                ),
+              ],
+            )
+          else
+            const Text(
+              'Choose a plan below to create or update cards, business items, and offers.',
+              style: TextStyle(fontSize: 12.5, color: Colors.white70),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bannerPill(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: Colors.white),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUsageCard(BuildContext context, SubscriptionOverview overview) {
+    final primaryDark = AppTheme.primary(context);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.surface(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.border(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Your Card & Business Usage',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.textPrimary(context),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ...overview.usage.map((u) {
+            final ratio = u.isUnlimited
+                ? 0.15
+                : (u.limit > 0 ? (u.used / u.limit).clamp(0.0, 1.0) : 1.0);
+            final atCap = u.isAtLimit;
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        u.label,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textPrimary(context),
+                        ),
+                      ),
+                      Text(
+                        '${u.used} / ${!u.hasSubscription ? '0' : (u.isUnlimited ? context.tr('unlimited') : '${u.limit}')}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: u.isUnlimited
+                              ? primaryDark
+                              : (atCap ? const Color(0xFFD97706) : AppTheme.textPrimary(context)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: LinearProgressIndicator(
+                      value: ratio,
+                      minHeight: 6,
+                      backgroundColor: AppTheme.border(context).withValues(alpha: 0.4),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        u.isUnlimited
+                            ? primaryDark
+                            : (atCap ? const Color(0xFFF59E0B) : primaryDark),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPlanCard(BuildContext context, SubscriptionPlanItem plan) {
+    final primaryDark = AppTheme.primary(context);
+
+    String ctaLabel;
+    if (plan.actionState == 'current') {
+      ctaLabel = 'Current Active Plan';
+    } else if (!plan.canSelect) {
+      ctaLabel = plan.actionState == 'downgrade_blocked'
+          ? 'Higher Plan Active'
+          : 'Unavailable';
+    } else if (plan.isFree) {
+      ctaLabel = plan.actionState == 'renew' ? 'Renew Free Plan' : 'Activate Free Plan';
+    } else if (plan.actionState == 'upgrade') {
+      ctaLabel = 'Upgrade for ${plan.formattedAmount}';
+    } else if (plan.actionState == 'renew') {
+      ctaLabel = 'Renew for ${plan.formattedAmount}';
+    } else {
+      ctaLabel = 'Subscribe for ${plan.formattedAmount}';
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppTheme.surface(context),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: plan.isFeatured || plan.isCurrent ? primaryDark : AppTheme.border(context),
+          width: plan.isFeatured || plan.isCurrent ? 1.8 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  plan.title,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary(context),
+                  ),
+                ),
+              ),
+              if (plan.badgeText != null && plan.badgeText!.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: primaryDark.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    plan.badgeText!,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.bold,
+                      color: primaryDark,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (plan.description.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              plan.description,
+              style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary(context)),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                plan.formattedAmount,
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w900,
+                  color: AppTheme.textPrimary(context),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  '/ ${plan.expiryLabel}',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textSecondary(context),
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: plan.adsEnabled
+                      ? const Color(0xFFFEF3C7)
+                      : const Color(0xFFDCFCE7),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  plan.adsLabel,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: plan.adsEnabled
+                        ? const Color(0xFF92400E)
+                        : const Color(0xFF166534),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (plan.roleLimits.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Divider(height: 1, color: AppTheme.divider(context)),
+            const SizedBox(height: 10),
+            ...plan.roleLimits.map((rl) => Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        rl.label,
+                        style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary(context)),
+                      ),
+                      Text(
+                        rl.isUnlimited ? context.tr('unlimited') : '${rl.limit} max',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                          color: rl.isUnlimited ? primaryDark : AppTheme.textPrimary(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                )),
+          ],
+          if (plan.features.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ...plan.features.map((f) => Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    children: [
+                      Icon(Icons.check_circle_rounded, size: 15, color: primaryDark),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          f,
+                          style: TextStyle(fontSize: 12, color: AppTheme.textPrimary(context)),
+                        ),
+                      ),
+                    ],
+                  ),
+                )),
+          ],
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            height: 44,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: plan.canSelect
+                    ? primaryDark
+                    : (plan.isCurrent ? const Color(0xFFDCFCE7) : AppTheme.border(context)),
+                foregroundColor: plan.canSelect
+                    ? Colors.white
+                    : (plan.isCurrent ? const Color(0xFF166534) : AppTheme.textSecondary(context)),
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              onPressed: plan.canSelect ? () => _handleSelectPlan(plan) : null,
+              child: Text(
+                ctaLabel,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

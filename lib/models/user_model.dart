@@ -1,6 +1,8 @@
 import '../core/api_config.dart';
 import '../core/app_language.dart';
 import '../core/app_theme.dart';
+import 'card_type.dart';
+import 'subscription_models.dart';
 
 class UserModel {
   final int id;
@@ -10,6 +12,10 @@ class UserModel {
   final String? accountType;
   final bool roleSelected;
   final bool isVerified;
+  final int coinsBalance;
+  final int coinsEarned;
+  final int coinsRedeemed;
+  final String? referralCode;
   final bool isGoogleUser;
   final bool canImportGooglePhoto;
   final String? avatarUrl;
@@ -37,6 +43,7 @@ class UserModel {
   final bool notifPromotions;
   final int prefTheme;
   final int prefLanguage;
+  final ActiveSubscriptionInfo? activeSubscription;
 
   UserModel({
     required this.id,
@@ -46,6 +53,10 @@ class UserModel {
     this.accountType,
     this.roleSelected = true,
     this.isVerified = false,
+    this.coinsBalance = 0,
+    this.coinsEarned = 0,
+    this.coinsRedeemed = 0,
+    this.referralCode,
     this.isGoogleUser = false,
     this.canImportGooglePhoto = false,
     this.avatarUrl,
@@ -73,7 +84,18 @@ class UserModel {
     this.notifPromotions = false,
     this.prefTheme = 1,
     this.prefLanguage = 1,
+    this.activeSubscription,
   });
+
+  bool get hasActiveSubscription => activeSubscription != null;
+  String? get activePlanTitle => activeSubscription?.title;
+  bool get adsEnabled => activeSubscription?.adsEnabled ?? false;
+  int get adsIntervalMinutes => activeSubscription?.adsIntervalMinutes ?? 0;
+
+  List<CardType> get allowedCardTypes =>
+      CardType.allowedForAccountType(accountType);
+
+  bool canManageCardType(CardType type) => allowedCardTypes.contains(type);
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
     final profile = json['profile'] as Map<String, dynamic>? ?? {};
@@ -179,6 +201,16 @@ class UserModel {
           json['is_verified'] == 1 ||
           profile['is_verified'] == true ||
           profile['identity_verified'] == true,
+      coinsBalance: (json['coins_balance'] as num?)?.toInt() ??
+          (userMap['coins_balance'] as num?)?.toInt() ??
+          0,
+      coinsEarned: (json['coins_earned'] as num?)?.toInt() ??
+          (userMap['coins_earned'] as num?)?.toInt() ??
+          0,
+      coinsRedeemed: (json['coins_redeemed'] as num?)?.toInt() ??
+          (userMap['coins_redeemed'] as num?)?.toInt() ??
+          0,
+      referralCode: pickNonEmpty('referral_code'),
       isGoogleUser: parsedIsGoogleUser,
       canImportGooglePhoto: parsedCanImportGooglePhoto,
       avatarUrl: rawAvatar != null && rawAvatar.isNotEmpty
@@ -208,6 +240,11 @@ class UserModel {
       notifPromotions: parseBoolFlag(profile['notif_promotions'] ?? json['notif_promotions'] ?? userMap['notif_promotions'], false),
       prefTheme: parsedTheme,
       prefLanguage: parsedLang,
+      activeSubscription: json['active_subscription'] is Map<String, dynamic>
+          ? ActiveSubscriptionInfo.fromJson(json['active_subscription'] as Map<String, dynamic>)
+          : (userMap['active_subscription'] is Map<String, dynamic>
+              ? ActiveSubscriptionInfo.fromJson(userMap['active_subscription'] as Map<String, dynamic>)
+              : null),
     );
   }
 
@@ -220,6 +257,10 @@ class UserModel {
       'account_type': accountType,
       'role_selected': roleSelected,
       'is_verified': isVerified,
+      'coins_balance': coinsBalance,
+      'coins_earned': coinsEarned,
+      'coins_redeemed': coinsRedeemed,
+      if (referralCode != null) 'referral_code': referralCode,
       'is_google_user': isGoogleUser,
       'can_import_google_photo': canImportGooglePhoto,
       'avatar_url': avatarUrl,
@@ -246,6 +287,7 @@ class UserModel {
       'notif_promotions': notifPromotions,
       'pref_theme': prefTheme,
       'pref_language': prefLanguage,
+      if (activeSubscription != null) 'active_subscription': activeSubscription!.toJson(),
     };
   }
 }

@@ -6,12 +6,14 @@ import 'core/app_language.dart';
 import 'core/app_theme.dart';
 import 'home_screen.dart';
 import 'login_screen.dart';
+import 'models/card_type.dart';
 import 'models/live_work_card_model.dart';
 import 'screens/card_reviews_screen.dart';
 import 'services/auth_service.dart';
 import 'services/live_work_service.dart';
 import 'services/presence_service.dart';
 import 'user_public_profile_screen.dart';
+import 'widgets/card_detail_sections.dart';
 import 'widgets/user_avatar.dart';
 
 class CardDetailScreen extends StatefulWidget {
@@ -34,7 +36,12 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
   bool _isAboutExpanded = true;
   bool _isLoadingDetails = true;
   bool _isNotFoundOrExpired = false;
+  bool _hasRecordedView = false;
+  int _businessTabIndex = 0; // 0: Overview, 1: Items, 2: Offers, 3: Reviews
   final int _selectedNavIndex = 1; // Default to Discover active tab
+
+  CardType get _effectiveType =>
+      CardType.tryParse(widget.cardType) ?? _card.resolvedCardType;
 
   @override
   void initState() {
@@ -42,6 +49,19 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     _card = widget.card;
     PresenceService.locationNotifier.addListener(_onLocationUpdated);
     _fetchFullDetails();
+  }
+
+  @override
+  void didUpdateWidget(covariant CardDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.card.id != oldWidget.card.id || widget.cardType != oldWidget.cardType) {
+      _card = widget.card;
+      _currentImageIndex = 0;
+      _businessTabIndex = 0;
+      _hasRecordedView = false;
+      _isNotFoundOrExpired = false;
+      _fetchFullDetails();
+    }
   }
 
   void _onLocationUpdated() {
@@ -63,7 +83,13 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
       });
     }
 
-    final result = await LiveWorkService.fetchCardDetailWithStatus(_card.id, cardType: widget.cardType);
+    final typeSlug = _effectiveType.apiSlug;
+    if (!_hasRecordedView && _card.id > 0) {
+      _hasRecordedView = true;
+      LiveWorkService.recordCardView(_effectiveType.typeId, _card.id);
+    }
+
+    final result = await LiveWorkService.fetchCardDetailWithStatus(_card.id, cardType: typeSlug);
 
     if (!mounted) return;
 
@@ -268,20 +294,51 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
   }
 
   int _resolveCardTypeInt(String type) {
-    switch (type.replaceAll('_', '-').toLowerCase()) {
-      case 'service':
-        return 2;
-      case 'job':
-        return 3;
-      case 'freelancer':
-        return 4;
-      case 'business':
-        return 5;
-      case 'live-work':
-      case 'livework':
-      default:
-        return 1;
-    }
+    return CardType.fromDynamic(type, fallback: _card.resolvedCardType).typeId;
+  }
+
+  String _detailSubtitle(BuildContext context, CardType type) {
+    return switch (type) {
+      CardType.liveWork => context.tr('live_work_card_details'),
+      CardType.service => 'Service Card Details',
+      CardType.transport => 'Transport Vehicle Details',
+      CardType.job => 'Job Opening Details',
+      CardType.freelancer => 'Freelancer Profile Card',
+      CardType.business => 'Business Storefront',
+    };
+  }
+
+  String _aboutTitle(BuildContext context, CardType type) {
+    return switch (type) {
+      CardType.liveWork => context.tr('about_this_work'),
+      CardType.service => 'About This Service',
+      CardType.transport => 'About This Vehicle',
+      CardType.job => 'Job Description',
+      CardType.freelancer => 'About Freelancer',
+      CardType.business => 'About Business',
+    };
+  }
+
+  String _galleryTitle(BuildContext context, CardType type) {
+    return switch (type) {
+      CardType.liveWork => context.tr('work_gallery'),
+      CardType.service => 'Service Gallery',
+      CardType.transport => 'Vehicle Photos',
+      CardType.job => 'Company Photos',
+      CardType.freelancer => 'Work Gallery',
+      CardType.business => 'Store & Product Photos',
+    };
+  }
+
+  String _providerSectionLabel(BuildContext context, CardType type) {
+    return switch (type) {
+      CardType.liveWork => context.tr('service_provider'),
+      CardType.service => context.tr('service_provider'),
+      CardType.transport => 'Vehicle Owner',
+      CardType.job => 'Hiring Employer',
+      CardType.freelancer => 'Freelancer',
+      CardType.business => 'Business Owner',
+    };
   }
 
   Future<void> _toggleFavorite() async {
@@ -371,7 +428,10 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final primaryDark = AppTheme.primary(context);
+    final effectiveType = _effectiveType;
+    final accentColor = effectiveType == CardType.liveWork
+        ? AppTheme.primary(context)
+        : effectiveType.accentColor;
     final images = _card.images.isNotEmpty
         ? _card.images
         : (_card.thumbnailUrl != null ? [_card.thumbnailUrl!] : <String>[]);
@@ -381,7 +441,9 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     return Scaffold(
       backgroundColor: AppTheme.background(context),
       appBar: AppBar(
-        backgroundColor: AppTheme.appBarBg(context),
+        backgroundColor: effectiveType == CardType.liveWork
+            ? AppTheme.appBarBg(context)
+            : accentColor,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 26),
@@ -391,11 +453,15 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              context.tr('view_card'),
+              effectiveType == CardType.business
+                  ? (_card.businessName ?? _card.title)
+                  : context.tr('view_card'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
             ),
             Text(
-              context.tr('live_work_card_details'),
+              _detailSubtitle(context, effectiveType),
               style: const TextStyle(fontSize: 11, color: Colors.white70),
             ),
           ],
@@ -426,14 +492,13 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: _fetchFullDetails,
-        color: primaryDark,
+        color: accentColor,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Hero Image Card Container with Category & Title Overlay
             if (_isLoadingDetails)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
@@ -441,17 +506,39 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
                     minHeight: 3,
-                    color: primaryDark,
-                    backgroundColor: primaryDark.withValues(alpha: 0.15),
+                    color: accentColor,
+                    backgroundColor: accentColor.withValues(alpha: 0.15),
                   ),
                 ),
               ),
-            _buildHeroBanner(images),
+            _buildHeroBanner(images, effectiveType, accentColor),
 
-            const SizedBox(height: 16),
+            // Business Multi-Tab Storefront Strip
+            if (effectiveType == CardType.business) ...[
+              const SizedBox(height: 14),
+              _buildBusinessStorefrontTabs(accentColor),
+            ],
 
-            // Card Title & Status Badge Row
-            Row(
+            if (effectiveType == CardType.business && _businessTabIndex == 1) ...[
+              const SizedBox(height: 16),
+              BusinessItemsTabView(
+                items: _card.businessItems,
+                onImageTap: (imgUrl) => _showFullImageViewer([imgUrl], 0),
+              ),
+            ] else if (effectiveType == CardType.business && _businessTabIndex == 2) ...[
+              const SizedBox(height: 16),
+              BusinessPostsTabView(
+                posts: _card.businessPosts,
+                onImageTap: (imgUrl) => _showFullImageViewer([imgUrl], 0),
+              ),
+            ] else if (effectiveType == CardType.business && _businessTabIndex == 3) ...[
+              const SizedBox(height: 16),
+              _buildReviewsSection(),
+            ] else ...[
+              const SizedBox(height: 16),
+
+              // Card Title & Status Badge Row
+              Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -514,9 +601,11 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: AppTheme.isDark(context) ? const Color(0xFF134E4A) : const Color(0xFFE6F4F1),
+                color: AppTheme.isDark(context)
+                    ? accentColor.withValues(alpha: 0.2)
+                    : effectiveType.lightBgColor,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.isDark(context) ? const Color(0xFF115E59) : const Color(0xFFC7F3E2)),
+                border: Border.all(color: accentColor.withValues(alpha: 0.3)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -524,7 +613,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                   Icon(
                     Icons.access_time_rounded,
                     size: 12,
-                    color: AppTheme.isDark(context) ? const Color(0xFF2DD4BF) : primaryDark,
+                    color: accentColor,
                   ),
                   const SizedBox(width: 5),
                   Text(
@@ -532,7 +621,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.isDark(context) ? const Color(0xFF2DD4BF) : primaryDark,
+                      color: accentColor,
                     ),
                   ),
                 ],
@@ -573,17 +662,30 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
 
             const SizedBox(height: 16),
 
-            // Live User Location "Where User Is" Card Box
-            _buildUserWhereIsBox(),
+            // Live User Location box for Live Work & Live-GPS Transport
+            if (effectiveType == CardType.liveWork ||
+                (effectiveType == CardType.transport && _card.useLiveLocation)) ...[
+              _buildUserWhereIsBox(),
+              const SizedBox(height: 16),
+            ],
 
-            const SizedBox(height: 16),
+            // Quick 3-Stat Overview Row
+            CardQuickStatRow(card: _card, cardType: effectiveType),
+            const SizedBox(height: 14),
 
-            const SizedBox(height: 16),
+            // Price & Type Box
+            _buildPriceAndTypeBox(effectiveType, accentColor),
 
-            // Price & Service Type Box
-            _buildPriceAndTypeBox(),
+            const SizedBox(height: 14),
 
-            const SizedBox(height: 16),
+            // Type-Specific Stored Specifications, Tags & Direct Contacts
+            CardTypeSpecificationsSection(
+              card: _card,
+              cardType: effectiveType,
+              onOpenOffersTab: effectiveType == CardType.business
+                  ? () => setState(() => _businessTabIndex = 2)
+                  : null,
+            ),
 
             if (_card.isExpired || _isNotFoundOrExpired) ...[
               Container(
@@ -644,6 +746,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
 
             const SizedBox(height: 20),
           ],
+          ],
         ),
       ),
     ),
@@ -662,8 +765,57 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     );
   }
 
-  Widget _buildHeroBanner(List<String> images) {
-    const primaryDark = Color(0xFF094943);
+  Widget _buildBusinessStorefrontTabs(Color accentColor) {
+    final tabs = [
+      ('Overview', Icons.storefront_rounded, null),
+      ('Menu & Items', Icons.restaurant_menu_rounded, _card.businessItems.length),
+      ('Offers', Icons.local_offer_outlined, _card.businessPosts.length),
+      ('Reviews', Icons.star_outline_rounded, _card.reviewsCount),
+    ];
+
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: tabs.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, idx) {
+          final active = _businessTabIndex == idx;
+          final t = tabs[idx];
+          return GestureDetector(
+            onTap: () => setState(() => _businessTabIndex = idx),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: active ? accentColor : AppTheme.surface(context),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: active ? accentColor : AppTheme.border(context)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(t.$2, size: 15, color: active ? Colors.white : accentColor),
+                  const SizedBox(width: 6),
+                  Text(
+                    t.$3 != null ? '${t.$1} (${t.$3})' : t.$1,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: active ? Colors.white : AppTheme.textPrimary(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildHeroBanner(List<String> images, CardType effectiveType, Color accentColor) {
+    final heroColor = accentColor;
 
     return Container(
       height: 220,
@@ -696,16 +848,16 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                         fit: BoxFit.cover,
                         width: double.infinity,
                         errorBuilder: (context, error, stackTrace) => Container(
-                          color: primaryDark,
-                          child: const Icon(Icons.work_outline, color: Colors.white, size: 60),
+                          color: heroColor,
+                          child: Icon(effectiveType.icon, color: Colors.white, size: 60),
                         ),
                       );
                     },
                   )
                 : Container(
-                    color: primaryDark,
-                    child: const Center(
-                      child: Icon(Icons.work_outline, color: Colors.white, size: 60),
+                    color: heroColor,
+                    child: Center(
+                      child: Icon(effectiveType.icon, color: Colors.white, size: 60),
                     ),
                   ),
           ),
@@ -736,14 +888,14 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.directions_car_rounded, color: primaryDark, size: 16),
+                  Icon(effectiveType.icon, color: heroColor, size: 16),
                   const SizedBox(width: 6),
                   Text(
-                    _card.category?.name ?? context.tr('driving'),
-                    style: const TextStyle(
+                    _card.category?.name ?? effectiveType.trLabel(context),
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: primaryDark,
+                      color: heroColor,
                     ),
                   ),
                 ],
@@ -836,8 +988,32 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     );
   }
 
-  Widget _buildPriceAndTypeBox() {
-    final primaryDark = AppTheme.primary(context);
+  Widget _buildPriceAndTypeBox(CardType effectiveType, Color accentColor) {
+    final String rateTitle = switch (effectiveType) {
+      CardType.liveWork => context.tr('price_rate'),
+      CardType.service => 'SERVICE PRICE',
+      CardType.transport => 'TRANSPORT RATE',
+      CardType.job => 'OFFERED SALARY',
+      CardType.freelancer => 'RATE / PRICING',
+      CardType.business => 'STORE CATEGORY',
+    };
+    final String secondTitle = switch (effectiveType) {
+      CardType.liveWork => context.tr('service_type'),
+      CardType.service => 'CATEGORY',
+      CardType.transport => 'VEHICLE',
+      CardType.job => 'JOB TYPE',
+      CardType.freelancer => 'EXPERTISE',
+      CardType.business => 'STORE TYPE',
+    };
+    final String secondValue = switch (effectiveType) {
+      CardType.transport => _card.displayVehicleLabel.isNotEmpty
+          ? _card.displayVehicleLabel
+          : (_card.category?.name ?? 'Transport'),
+      CardType.job => _card.jobTypeDisplay,
+      CardType.freelancer => _card.expertiseLevelDisplay,
+      CardType.business => _card.businessType ?? _card.category?.name ?? 'Local Store',
+      _ => _card.category?.name ?? effectiveType.trLabel(context),
+    };
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -851,12 +1027,14 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AppTheme.isDark(context) ? const Color(0xFF134E4A) : const Color(0xFFD0F2E5),
+              color: AppTheme.isDark(context)
+                  ? accentColor.withValues(alpha: 0.2)
+                  : effectiveType.lightBgColor,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(
               Icons.account_balance_wallet_outlined,
-              color: AppTheme.isDark(context) ? const Color(0xFF2DD4BF) : primaryDark,
+              color: accentColor,
               size: 22,
             ),
           ),
@@ -866,7 +1044,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  context.tr('price_rate'),
+                  rateTitle,
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
@@ -880,7 +1058,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.isDark(context) ? const Color(0xFF2DD4BF) : primaryDark,
+                    color: accentColor,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -892,12 +1070,14 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: AppTheme.isDark(context) ? const Color(0xFF075985) : const Color(0xFFE0F2FE),
+              color: AppTheme.isDark(context)
+                  ? accentColor.withValues(alpha: 0.2)
+                  : effectiveType.lightBgColor,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(
-              Icons.calendar_today_outlined,
-              color: AppTheme.isDark(context) ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+              effectiveType.icon,
+              color: accentColor,
               size: 20,
             ),
           ),
@@ -907,7 +1087,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  context.tr('service_type'),
+                  secondTitle,
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
@@ -916,7 +1096,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  _card.category?.name ?? context.tr('driving'),
+                  secondValue,
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
@@ -934,7 +1114,10 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
   }
 
   Widget _buildChatAndDirectionsBar(BuildContext context, dynamic owner) {
-    final primaryDark = AppTheme.primary(context);
+    final effectiveType = _effectiveType;
+    final primaryDark = effectiveType == CardType.liveWork
+        ? AppTheme.primary(context)
+        : effectiveType.accentColor;
     final bool isUnavailable = _card.isExpired || _isNotFoundOrExpired;
 
     return Container(
@@ -1122,7 +1305,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          context.tr('about_this_work'),
+                          _aboutTitle(context, _effectiveType),
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
@@ -1245,7 +1428,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          context.tr('service_provider'),
+          _providerSectionLabel(context, _effectiveType),
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppTheme.textSecondary(context)),
         ),
         const SizedBox(height: 8),
@@ -1332,7 +1515,11 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => UserPublicProfileScreen(user: owner),
+                      builder: (context) => UserPublicProfileScreen(
+                        user: owner,
+                        cardType: _effectiveType.apiSlug,
+                        cardId: _card.id,
+                      ),
                     ),
                   );
                 },
@@ -1468,7 +1655,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      '${context.tr('work_gallery')} (${displayImages.length})',
+                      '${_galleryTitle(context, _effectiveType)} (${displayImages.length})',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -1666,6 +1853,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                         cardTitle: _card.title,
                         averageRating: _card.rating,
                         reviews: _card.reviews,
+                        cardTypeInt: _effectiveType.typeId,
                       ),
                     ),
                   );
