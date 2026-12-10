@@ -180,7 +180,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       });
       AppDialogs.showToastModal(
         context,
-        message: 'Razorpay key ID is not configured on the server.',
+        message: context.tr('razorpay_key_missing'),
         icon: Icons.error_outline_rounded,
         iconColor: Colors.redAccent,
       );
@@ -192,7 +192,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       'amount': amountPaise,
       'currency': currency,
       'name': ApiConfig.payeeName,
-      'description': '${plan.title} Subscription',
+      'description': context.trParams('plan_subscription_desc', {'plan': plan.trTitle}),
       if (orderId.isNotEmpty) 'order_id': orderId,
       'prefill': {
         'name': userMap['name']?.toString() ?? '',
@@ -269,7 +269,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                                       snapshot.data!.transactions.isEmpty))
                               ? Center(
                                   child: Text(
-                                    'No subscription or payment history yet.',
+                                    ctx.tr('no_sub_payment_history'),
                                     style: TextStyle(color: AppTheme.textSecondary(ctx)),
                                   ),
                                 )
@@ -277,7 +277,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                                   children: [
                                     if (snapshot.data!.subscriptions.isNotEmpty) ...[
                                       Text(
-                                        'Plans',
+                                        ctx.tr('plans'),
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.bold,
@@ -300,7 +300,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                                                     crossAxisAlignment: CrossAxisAlignment.start,
                                                     children: [
                                                       Text(
-                                                        sub.planTitle,
+                                                        sub.trPlanTitle,
                                                         style: TextStyle(
                                                           fontWeight: FontWeight.bold,
                                                           color: AppTheme.textPrimary(ctx),
@@ -308,7 +308,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                                                       ),
                                                       const SizedBox(height: 2),
                                                       Text(
-                                                        '${sub.startsAtHuman} • ${sub.expiresAtHuman}',
+                                                        '${sub.trStartsAtHuman} • ${sub.trExpiresAtHuman}',
                                                         style: TextStyle(
                                                           fontSize: 11.5,
                                                           color: AppTheme.textSecondary(ctx),
@@ -326,7 +326,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                                                     borderRadius: BorderRadius.circular(10),
                                                   ),
                                                   child: Text(
-                                                    sub.status.toUpperCase(),
+                                                    sub.trStatus,
                                                     style: TextStyle(
                                                       fontSize: 10,
                                                       fontWeight: FontWeight.bold,
@@ -343,7 +343,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                                     ],
                                     if (snapshot.data!.transactions.isNotEmpty) ...[
                                       Text(
-                                        'Payments',
+                                        ctx.tr('payments'),
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.bold,
@@ -366,7 +366,10 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                                                     crossAxisAlignment: CrossAxisAlignment.start,
                                                     children: [
                                                       Text(
-                                                        '${tx.planTitle} • ₹${tx.amount.toStringAsFixed(2)}',
+                                                        ctx.trParams('plan_payment_amount', {
+                                                          'plan': tx.trPlanTitle,
+                                                          'amount': tx.amount.toStringAsFixed(2),
+                                                        }),
                                                         style: TextStyle(
                                                           fontWeight: FontWeight.bold,
                                                           color: AppTheme.textPrimary(ctx),
@@ -374,7 +377,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                                                       ),
                                                       const SizedBox(height: 2),
                                                       Text(
-                                                        '${tx.razorpayPaymentId ?? tx.razorpayOrderId ?? '#${tx.id}'} • ${tx.createdAtHuman}',
+                                                        '${tx.razorpayPaymentId ?? tx.razorpayOrderId ?? '#${tx.id}'} • ${tx.trCreatedAtHuman}',
                                                         style: TextStyle(
                                                           fontSize: 11,
                                                           color: AppTheme.textSecondary(ctx),
@@ -384,7 +387,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                                                   ),
                                                 ),
                                                 Text(
-                                                  tx.status.toUpperCase(),
+                                                  tx.trStatus,
                                                   style: TextStyle(
                                                     fontSize: 10.5,
                                                     fontWeight: FontWeight.bold,
@@ -496,13 +499,13 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Unable to load subscription plans.',
+                            context.tr('unable_load_sub_plans'),
                             style: TextStyle(color: AppTheme.textSecondary(context)),
                           ),
                           const SizedBox(height: 12),
                           ElevatedButton(
                             onPressed: _loadOverview,
-                            child: const Text('Retry'),
+                            child: Text(context.tr('retry')),
                           ),
                         ],
                       ),
@@ -520,7 +523,9 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                             const SizedBox(height: 20),
                           ],
                           Text(
-                            '${_overview!.accountTypeLabel} Plans',
+                            context.trParams('account_type_plans', {
+                              'role': _overview!.trAccountTypeLabel,
+                            }),
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
@@ -529,7 +534,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Subscribe or upgrade to unlock higher card limits.',
+                            context.tr('subscribe_upgrade_unlock_desc'),
                             style: TextStyle(
                               fontSize: 12.5,
                               color: AppTheme.textSecondary(context),
@@ -545,7 +550,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                                 border: Border.all(color: AppTheme.border(context)),
                               ),
                               child: Text(
-                                'No plans are currently published for your account type.',
+                                context.tr('no_plans_published_desc'),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(color: AppTheme.textSecondary(context)),
                               ),
@@ -605,7 +610,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            active?.title ?? 'No Active Subscription',
+            active?.trTitle ?? context.tr('no_active_subscription'),
             style: const TextStyle(
               fontSize: 21,
               fontWeight: FontWeight.bold,
@@ -618,17 +623,17 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
               spacing: 8,
               runSpacing: 6,
               children: [
-                _bannerPill(Icons.schedule_rounded, active.expiryLabel),
+                _bannerPill(Icons.schedule_rounded, active.trExpiryLabel),
                 _bannerPill(
                   active.adsEnabled ? Icons.campaign_outlined : Icons.auto_awesome_rounded,
-                  active.adsLabel,
+                  active.trAdsLabel,
                 ),
               ],
             )
           else
-            const Text(
-              'Choose a plan below to create or update cards, business items, and offers.',
-              style: TextStyle(fontSize: 12.5, color: Colors.white70),
+            Text(
+              context.tr('choose_plan_below_desc'),
+              style: const TextStyle(fontSize: 12.5, color: Colors.white70),
             ),
         ],
       ),
@@ -670,7 +675,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Your Card & Business Usage',
+            context.tr('your_card_business_usage'),
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,
@@ -693,7 +698,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        u.label,
+                        u.trLabel,
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
@@ -740,19 +745,21 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
 
     String ctaLabel;
     if (plan.actionState == 'current') {
-      ctaLabel = 'Current Active Plan';
+      ctaLabel = context.tr('current_active_plan_btn');
     } else if (!plan.canSelect) {
       ctaLabel = plan.actionState == 'downgrade_blocked'
-          ? 'Higher Plan Active'
-          : 'Unavailable';
+          ? context.tr('higher_plan_active')
+          : context.tr('unavailable');
     } else if (plan.isFree) {
-      ctaLabel = plan.actionState == 'renew' ? 'Renew Free Plan' : 'Activate Free Plan';
+      ctaLabel = plan.actionState == 'renew'
+          ? context.tr('renew_free_plan')
+          : context.tr('activate_free_plan');
     } else if (plan.actionState == 'upgrade') {
-      ctaLabel = 'Upgrade for ${plan.formattedAmount}';
+      ctaLabel = context.trParams('upgrade_for_amount', {'amount': plan.trFormattedAmount});
     } else if (plan.actionState == 'renew') {
-      ctaLabel = 'Renew for ${plan.formattedAmount}';
+      ctaLabel = context.trParams('renew_for_amount', {'amount': plan.trFormattedAmount});
     } else {
-      ctaLabel = 'Subscribe for ${plan.formattedAmount}';
+      ctaLabel = context.trParams('subscribe_for_amount', {'amount': plan.trFormattedAmount});
     }
 
     return Container(
@@ -773,7 +780,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
             children: [
               Expanded(
                 child: Text(
-                  plan.title,
+                  plan.trTitle,
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
@@ -781,7 +788,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                   ),
                 ),
               ),
-              if (plan.badgeText != null && plan.badgeText!.isNotEmpty)
+              if (plan.trBadgeText != null && plan.trBadgeText!.isNotEmpty)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
@@ -789,7 +796,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    plan.badgeText!,
+                    plan.trBadgeText!,
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.bold,
@@ -799,10 +806,10 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                 ),
             ],
           ),
-          if (plan.description.isNotEmpty) ...[
+          if (plan.trDescription.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
-              plan.description,
+              plan.trDescription,
               style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary(context)),
             ),
           ],
@@ -811,7 +818,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                plan.formattedAmount,
+                plan.trFormattedAmount,
                 style: TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w900,
@@ -822,7 +829,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
-                  '/ ${plan.expiryLabel}',
+                  '/ ${plan.trExpiryLabel}',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
@@ -840,7 +847,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  plan.adsLabel,
+                  plan.trAdsLabel,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -862,11 +869,13 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        rl.label,
+                        rl.trLabel,
                         style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary(context)),
                       ),
                       Text(
-                        rl.isUnlimited ? context.tr('unlimited') : '${rl.limit} max',
+                        rl.isUnlimited
+                            ? context.tr('unlimited')
+                            : context.trParams('max_limit_count', {'limit': '${rl.limit}'}),
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.bold,
@@ -877,9 +886,9 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                   ),
                 )),
           ],
-          if (plan.features.isNotEmpty) ...[
+          if (plan.trFeatures.isNotEmpty) ...[
             const SizedBox(height: 8),
-            ...plan.features.map((f) => Padding(
+            ...plan.trFeatures.map((f) => Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: Row(
                     children: [

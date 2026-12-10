@@ -306,7 +306,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                         iconColor: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
                         title: context.tr('subscriptions'),
                         subtitle: AuthService.isLoggedIn() && (_user?.activePlanTitle?.isNotEmpty == true)
-                            ? '${_user!.activePlanTitle} • ${context.tr('subscriptions_desc')}'
+                            ? '${AppLanguage.translateSubscriptionTitle(_user!.activePlanTitle)} • ${context.tr('subscriptions_desc')}'
                             : context.tr('subscriptions_desc'),
                         onTap: () async {
                           if (!AuthService.isLoggedIn()) {

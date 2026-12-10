@@ -225,7 +225,10 @@ class _ReferEarnScreenState extends State<ReferEarnScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Earn +${rules.referralFirstCardRewardCoins} coins when your friend posts their first card & +${rules.referralVerifiedRewardCoins} coins when they get KYC verified!',
+            context.trParams('refer_earn_banner_desc', {
+              'firstCard': '${rules.referralFirstCardRewardCoins}',
+              'verified': '${rules.referralVerifiedRewardCoins}',
+            }),
             style: const TextStyle(color: Colors.white70, fontSize: 13),
           ),
           const SizedBox(height: 16),
@@ -348,22 +351,31 @@ class _ReferEarnScreenState extends State<ReferEarnScreen> {
           _milestoneStep(
             context,
             '1',
-            'Friend signs up with your code',
-            'They enter your QMXXXXXX code during registration.',
+            context.tr('refer_step1_title'),
+            context.tr('refer_step1_desc'),
           ),
           const SizedBox(height: 10),
           _milestoneStep(
             context,
             '2',
-            'Friend creates first card (+${rules.referralFirstCardRewardCoins} Coins)',
-            'You get ${rules.referralFirstCardRewardCoins} Nexa Coins once they post any active card.',
+            context.trParams('refer_step2_title', {
+              'coins': '${rules.referralFirstCardRewardCoins}',
+            }),
+            context.trParams('refer_step2_desc', {
+              'coins': '${rules.referralFirstCardRewardCoins}',
+            }),
           ),
           const SizedBox(height: 10),
           _milestoneStep(
             context,
             '3',
-            'Friend completes KYC (+${rules.referralVerifiedRewardCoins} Coins)',
-            'You earn ${rules.referralVerifiedRewardCoins} Coins and they earn +${rules.verificationRewardCoins} Coins!',
+            context.trParams('refer_step3_title', {
+              'verifiedCoins': '${rules.referralVerifiedRewardCoins}',
+            }),
+            context.trParams('refer_step3_desc', {
+              'verifiedCoins': '${rules.referralVerifiedRewardCoins}',
+              'userCoins': '${rules.verificationRewardCoins}',
+            }),
           ),
         ],
       ),
@@ -538,14 +550,18 @@ class _ReferEarnScreenState extends State<ReferEarnScreen> {
                               children: [
                                 _milestoneChip(
                                   item.firstCardRewarded
-                                      ? '1st Card +${item.firstCardCoinsAwarded}'
-                                      : 'Pending Card',
+                                      ? context.trParams('first_card_coins_badge', {
+                                          'coins': '${item.firstCardCoinsAwarded}',
+                                        })
+                                      : context.tr('pending_card'),
                                   item.firstCardRewarded,
                                 ),
                                 _milestoneChip(
                                   item.verifiedRewarded
-                                      ? 'KYC +${item.verifiedCoinsAwarded}'
-                                      : 'Pending KYC',
+                                      ? context.trParams('kyc_coins_badge', {
+                                          'coins': '${item.verifiedCoinsAwarded}',
+                                        })
+                                      : context.tr('pending_kyc'),
                                   item.verifiedRewarded,
                                 ),
                               ],

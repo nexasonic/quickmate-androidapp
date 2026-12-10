@@ -191,10 +191,13 @@ class MyCardsScreenState extends State<MyCardsScreen> {
           ? (response.meta!['coins_awarded'] as num).toInt()
           : 0;
       final baseMsg = context.trParams('card_updated_renewed', {'title': card.title});
+      final rewardBadge = coinsAwarded == 1
+          ? context.trParams('card_coin_reward_singular', {'count': '$coinsAwarded'})
+          : context.trParams('card_coin_reward_plural', {'count': '$coinsAwarded'});
       AppDialogs.showToastModal(
         context,
         message: coinsAwarded > 0
-            ? '$baseMsg (+$coinsAwarded Nexa ${coinsAwarded == 1 ? 'Coin' : 'Coins'}!)'
+            ? '$baseMsg $rewardBadge'
             : baseMsg,
       );
       _loadData();
@@ -217,7 +220,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(manageType.isLiveWork
             ? dialogContext.tr('delete_live_work_card')
-            : 'Delete ${manageType.trLabel(dialogContext)} Card'),
+            : dialogContext.trParams('delete_type_card', {'type': manageType.trLabel(dialogContext)})),
         content: Text(dialogContext.trParams('delete_card_confirm', {'title': card.title})),
         actions: [
           TextButton(
@@ -322,8 +325,8 @@ class MyCardsScreenState extends State<MyCardsScreen> {
         context,
         isNoSubscription: true,
         message: isCreate
-            ? 'Please subscribe to a plan before creating a ${targetType.trLabel(context)} card.'
-            : 'Please subscribe to a plan to update or manage your ${targetType.trLabel(context)} card.',
+            ? context.trParams('sub_required_create_card', {'type': targetType.trLabel(context)})
+            : context.trParams('sub_required_manage_card', {'type': targetType.trLabel(context)}),
         onReturnedFromSubscriptions: _loadData,
       );
       return false;
@@ -334,10 +337,15 @@ class MyCardsScreenState extends State<MyCardsScreen> {
         AppDialogs.showSubscriptionRequiredModal(
           context,
           isNoSubscription: false,
-          planTitle: active.title,
+          planTitle: active.trTitle,
           used: usage.used,
           limit: usage.limit,
-          message: 'You have reached your ${active.title} limit of ${usage.limit} ${usage.label} (${usage.used}/${usage.limit} used). Please upgrade your plan to create more.',
+          message: context.trParams('plan_limit_reached_msg', {
+            'plan': active.trTitle,
+            'limit': '${usage.limit}',
+            'label': usage.trLabel,
+            'used': '${usage.used}',
+          }),
           onReturnedFromSubscriptions: _loadData,
         );
         return false;
@@ -346,10 +354,15 @@ class MyCardsScreenState extends State<MyCardsScreen> {
         AppDialogs.showSubscriptionRequiredModal(
           context,
           isNoSubscription: false,
-          planTitle: active.title,
+          planTitle: active.trTitle,
           used: usage.used,
           limit: usage.limit,
-          message: 'You currently have ${usage.used} ${usage.label}, exceeding your ${active.title} limit of ${usage.limit}. Delete extra cards or upgrade your plan to update.',
+          message: context.trParams('plan_limit_exceeded_msg', {
+            'used': '${usage.used}',
+            'label': usage.trLabel,
+            'plan': active.trTitle,
+            'limit': '${usage.limit}',
+          }),
           onReturnedFromSubscriptions: _loadData,
         );
         return false;
@@ -632,7 +645,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                   ? context.tr('edit_card')
                                   : (activeType.isLiveWork
                                       ? context.tr('create_live_work')
-                                      : 'Create ${activeType.trLabel(context)} Card'),
+                                      : context.trParams('create_type_card', {'type': activeType.trLabel(context)})),
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
@@ -713,7 +726,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       _buildFieldLabel(
-                        activeType == CardType.business ? 'BUSINESS NAME' : context.tr('task_title'),
+                        activeType == CardType.business ? context.tr('business_name_upper') : context.tr('task_title'),
                         isRequired: true,
                       ),
                       Text(
@@ -725,7 +738,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                   _buildModalInput(
                     controller: titleController,
                     hintText: activeType == CardType.business
-                        ? 'e.g. Aroma Coffee Roasters'
+                        ? context.tr('business_name_hint')
                         : context.tr('task_title_hint'),
                     onChanged: (_) => setModalState(() {}),
                   ),
@@ -740,9 +753,9 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                         selectedName: selectedCategoryId != null
                             ? (activeCategories
                                     .where((c) => c.id == selectedCategoryId)
-                                    .map((c) => c.name)
+                                    .map((c) => c.trName(context))
                                     .firstOrNull ??
-                                (cardToEdit?.category?.id == selectedCategoryId ? cardToEdit?.category?.name : null))
+                                (cardToEdit?.category?.id == selectedCategoryId ? cardToEdit?.category?.trName(context) : null))
                             : null,
                         placeholder: context.tr('choose_one'),
                         hasError: triedSubmit && selectedCategoryId == null,
@@ -790,10 +803,10 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                 value: selectedExpiry,
                                 hintText: context.tr('select_expiry'),
                                 items: [
-                                  const DropdownMenuItem(value: '1 hour', child: Text('1 hour', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12))),
-                                  const DropdownMenuItem(value: '2 hours', child: Text('2 hours', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12))),
-                                  const DropdownMenuItem(value: '3 hours', child: Text('3 hours', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12))),
-                                  const DropdownMenuItem(value: '6 hours', child: Text('6 hours', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12))),
+                                  DropdownMenuItem(value: '1 hour', child: Text(context.tr('expiry_1_hour'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
+                                  DropdownMenuItem(value: '2 hours', child: Text(context.tr('expiry_2_hours'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
+                                  DropdownMenuItem(value: '3 hours', child: Text(context.tr('expiry_3_hours'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
+                                  DropdownMenuItem(value: '6 hours', child: Text(context.tr('expiry_6_hours'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
                                   DropdownMenuItem(value: '12 hours', child: Text(context.tr('expiry_12_hours'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
                                   DropdownMenuItem(value: '24 hours (Default)', child: Text(context.tr('expiry_24_hours_default'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
                                 ],
@@ -857,7 +870,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       _buildFieldLabel(
-                        activeType.isLiveWork ? context.tr('describe_work') : 'DESCRIPTION',
+                        activeType.isLiveWork ? context.tr('describe_work') : context.tr('description_upper'),
                         isRequired: activeType.isLiveWork || activeType == CardType.transport,
                       ),
                       Text(
@@ -881,12 +894,12 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                       children: [
                         _buildFieldLabel(
                           activeType == CardType.service
-                              ? 'TOOLS USED'
+                              ? context.tr('tools_used_upper')
                               : (activeType == CardType.transport
-                                  ? 'VEHICLE FEATURES'
+                                  ? context.tr('vehicle_features_upper')
                                   : (activeType == CardType.job
-                                      ? 'SKILLS REQUIRED'
-                                      : (activeType == CardType.freelancer ? 'SKILLS' : context.tr('tags')))),
+                                      ? context.tr('skills_required_upper')
+                                      : (activeType == CardType.freelancer ? context.tr('skills_upper') : context.tr('tags')))),
                         ),
                         Text(
                           context.trParams('tags_count', {'count': '${currentTags.length}'}),
@@ -951,10 +964,10 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _buildFieldLabel('WORK TYPE (OPTIONAL)'),
+                              _buildFieldLabel(context.tr('work_type_optional_upper')),
                               _buildModalInput(
                                 controller: draft.workTypeCtrl,
-                                hintText: 'e.g. On-site, Repair',
+                                hintText: context.tr('work_type_hint'),
                               ),
                             ],
                           ),
@@ -964,10 +977,10 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _buildFieldLabel('EXP. (YEARS)'),
+                              _buildFieldLabel(context.tr('exp_years_upper')),
                               _buildModalInput(
                                 controller: draft.experienceYearsCtrl,
-                                hintText: 'e.g. 3',
+                                hintText: context.tr('exp_years_hint'),
                                 keyboardType: TextInputType.number,
                               ),
                             ],
@@ -977,9 +990,9 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'Mark as Urgent',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                      title: Text(
+                        context.tr('mark_as_urgent'),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                       ),
                       value: draft.isUrgent,
                       activeThumbColor: const Color(0xFFDC2626),
@@ -1199,7 +1212,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                   if (desc.isEmpty) {
                                     AppDialogs.showToastModal(
                                       context,
-                                      message: 'Please enter a short vehicle description',
+                                      message: context.tr('val_enter_vehicle_desc'),
                                       icon: Icons.warning_amber_rounded,
                                       iconColor: Colors.orange,
                                       iconBgColor: const Color(0xFFFEF3C7),
@@ -1210,7 +1223,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                       draft.vehicleModelCtrl.text.trim().isEmpty) {
                                     AppDialogs.showToastModal(
                                       context,
-                                      message: 'Please enter vehicle make and model',
+                                      message: context.tr('val_enter_vehicle_make_model'),
                                       icon: Icons.warning_amber_rounded,
                                       iconColor: Colors.orange,
                                       iconBgColor: const Color(0xFFFEF3C7),
@@ -1222,7 +1235,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                     if (cap == null || cap < 1 || cap > 120) {
                                       AppDialogs.showToastModal(
                                         context,
-                                        message: 'Passenger capacity must be between 1 and 120',
+                                        message: context.tr('val_passenger_capacity_range'),
                                         icon: Icons.warning_amber_rounded,
                                         iconColor: Colors.orange,
                                         iconBgColor: const Color(0xFFFEF3C7),
@@ -1232,7 +1245,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                   } else if (draft.cargoSizeCtrl.text.trim().isEmpty) {
                                     AppDialogs.showToastModal(
                                       context,
-                                      message: 'Please enter cargo load capacity',
+                                      message: context.tr('val_enter_cargo_capacity'),
                                       icon: Icons.warning_amber_rounded,
                                       iconColor: Colors.orange,
                                       iconBgColor: const Color(0xFFFEF3C7),
@@ -1242,7 +1255,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                   if (!draft.useLiveLocation && draft.locationCtrl.text.trim().isEmpty) {
                                     AppDialogs.showToastModal(
                                       context,
-                                      message: 'Please enter a base location or enable Live GPS',
+                                      message: context.tr('val_enter_location_or_gps'),
                                       icon: Icons.warning_amber_rounded,
                                       iconColor: Colors.orange,
                                       iconBgColor: const Color(0xFFFEF3C7),
@@ -1253,7 +1266,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                       (priceVal == null || priceVal < 1)) {
                                     AppDialogs.showToastModal(
                                       context,
-                                      message: 'Please enter a valid price amount',
+                                      message: context.tr('val_enter_valid_price'),
                                       icon: Icons.warning_amber_rounded,
                                       iconColor: Colors.orange,
                                       iconBgColor: const Color(0xFFFEF3C7),
@@ -1459,10 +1472,13 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                     final baseMsg = isEditing
                                         ? context.tr('card_updated_toast')
                                         : context.tr('card_published_toast');
+                                    final rewardBadge = coinsAwarded == 1
+                                        ? context.trParams('card_coin_reward_singular', {'count': '$coinsAwarded'})
+                                        : context.trParams('card_coin_reward_plural', {'count': '$coinsAwarded'});
                                     AppDialogs.showToastModal(
                                       context,
                                       message: coinsAwarded > 0
-                                          ? '$baseMsg (+$coinsAwarded Nexa ${coinsAwarded == 1 ? 'Coin' : 'Coins'}!)'
+                                          ? '$baseMsg $rewardBadge'
                                           : baseMsg,
                                     );
                                   }
@@ -1872,7 +1888,9 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                   Text(
                                     _selectedTypeTab == null || _selectedTypeTab!.isLiveWork
                                         ? context.tr('no_live_work_cards_found')
-                                        : 'No ${_selectedTypeTab!.trLabel(context)} cards found',
+                                        : context.trParams('no_type_cards_found', {
+                                            'type': _selectedTypeTab!.trLabel(context),
+                                          }),
                                     style: TextStyle(color: AppTheme.textSecondary(context), fontWeight: FontWeight.bold),
                                   ),
                                 ],
@@ -1991,7 +2009,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
         : selectedType.accentColor;
     final String ctaLabel = selectedType == null || selectedType.isLiveWork
         ? context.tr('create_card')
-        : 'Create ${selectedType.trLabel(context)}';
+        : context.trParams('create_type', {'type': selectedType.trLabel(context)});
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -2031,7 +2049,9 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      selectedType == null ? context.tr('my_cards') : '${selectedType.trLabel(context)} Cards',
+                      selectedType == null
+                          ? context.tr('my_cards')
+                          : context.trParams('type_cards', {'type': selectedType.trLabel(context)}),
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -2151,10 +2171,10 @@ class MyCardsScreenState extends State<MyCardsScreen> {
             Expanded(
               child: Text(
                 !hasSub
-                    ? 'No Active Plan • Tap to Subscribe'
+                    ? context.tr('no_active_plan_banner')
                     : (usage == null
-                        ? active.title
-                        : '${active.title} • ${usage.label}: ${usage.used}/${usage.isUnlimited ? '∞' : usage.limit}'),
+                        ? active.trTitle
+                        : '${active.trTitle} • ${usage.trLabel}: ${usage.used}/${usage.isUnlimited ? '∞' : usage.limit}'),
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.bold,
@@ -2167,7 +2187,9 @@ class MyCardsScreenState extends State<MyCardsScreen> {
               ),
             ),
             Text(
-              !hasSub ? 'Subscribe →' : (atCap ? 'Upgrade →' : 'Plans'),
+              !hasSub
+                  ? context.tr('subscribe_arrow')
+                  : (atCap ? context.tr('upgrade_arrow') : context.tr('plans')),
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.bold,
@@ -2270,16 +2292,19 @@ class MyCardsScreenState extends State<MyCardsScreen> {
 
     String? typeHighlight;
     if (manageType == CardType.transport) {
-      final parts = [card.displayVehicleLabel, card.displayCapacity]
+      final parts = [card.displayVehicleLabel, card.getTrDisplayCapacity(context)]
           .where((e) => e.trim().isNotEmpty)
           .toList();
       if (parts.isNotEmpty) typeHighlight = parts.join(' · ');
     } else if (manageType == CardType.job) {
-      typeHighlight = '${card.jobTypeDisplay}${card.isRemote ? ' · Remote' : ''}';
+      typeHighlight = '${card.getTrJobTypeDisplay(context)}${card.isRemote ? ' · ${context.tr('remote')}' : ''}';
     } else if (manageType == CardType.freelancer) {
-      typeHighlight = '${card.expertiseLevelDisplay}${card.isRemote ? ' · Remote' : ''}';
+      typeHighlight = '${card.getTrExpertiseLevelDisplay(context)}${card.isRemote ? ' · ${context.tr('remote')}' : ''}';
     } else if (manageType == CardType.business) {
-      typeHighlight = '${card.itemsCount} menu items · ${card.postsCount} offers';
+      typeHighlight = context.trParams('menu_items_offers_summary', {
+        'items': '${card.itemsCount}',
+        'posts': '${card.postsCount}',
+      });
     }
 
     return Container(
@@ -2301,8 +2326,8 @@ class MyCardsScreenState extends State<MyCardsScreen> {
         children: [
           // Banner / Cover Photo with Badges (tap to preview CardDetailScreen)
           GestureDetector(
-            onTap: () {
-              Navigator.push(
+            onTap: () async {
+              await Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (_) => CardDetailScreen(
@@ -2311,6 +2336,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                   ),
                 ),
               );
+              if (mounted) _loadData();
             },
             child: Stack(
               children: [
@@ -2634,7 +2660,10 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                       },
                       icon: Icon(Icons.storefront_rounded, size: 16, color: accent),
                       label: Text(
-                        'Manage Menu Items & Offers (${card.itemsCount}/${card.postsCount})',
+                        context.trParams('manage_menu_offers_btn', {
+                          'items': '${card.itemsCount}',
+                          'posts': '${card.postsCount}',
+                        }),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: accent),
                       ),
                       style: OutlinedButton.styleFrom(
@@ -2997,7 +3026,7 @@ class _CategoryPickerFullScreenState extends State<_CategoryPickerFullScreen> {
                                       const SizedBox(width: 12),
                                       Expanded(
                                         child: Text(
-                                          cat.name,
+                                          cat.trName(context),
                                           style: TextStyle(
                                             fontSize: 15,
                                             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,

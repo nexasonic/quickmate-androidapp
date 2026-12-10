@@ -979,7 +979,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   Icon(Icons.delete_outline_rounded, size: 14, color: isDark ? const Color(0xFFFDA4AF) : const Color(0xFFBE123C)),
                   const SizedBox(width: 6),
                   Text(
-                    'Listing Deleted / No Longer Available',
+                    context.tr('listing_deleted_unavailable'),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -1004,7 +1004,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   Icon(Icons.schedule_rounded, size: 14, color: AppTheme.textSecondary(context)),
                   const SizedBox(width: 6),
                   Text(
-                    'Card Expired',
+                    context.tr('card_expired_badge'),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -1056,7 +1056,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   color: isDark && metaType.isLiveWork ? const Color(0xFF2DD4BF) : typeAccent,
                 ),
                 label: Text(
-                  metaType.isLiveWork ? context.tr('view_live_work') : 'View ${metaType.trLabel(context)}',
+                  metaType.isLiveWork
+                      ? context.tr('view_live_work')
+                      : context.trParams('view_type', {'type': metaType.trLabel(context)}),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,

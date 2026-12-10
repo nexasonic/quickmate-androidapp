@@ -93,9 +93,9 @@ class ChatNotificationService {
   }) {
     final base = AppLanguage.trCode('chat_notif_channel_name');
     if (soundEnabled && vibrateEnabled) return base;
-    if (soundEnabled) return '$base (Tone)';
-    if (vibrateEnabled) return '$base (Vibrate)';
-    return '$base (Silent)';
+    if (soundEnabled) return '$base ${AppLanguage.trCode('channel_tone_suffix')}';
+    if (vibrateEnabled) return '$base ${AppLanguage.trCode('channel_vibrate_suffix')}';
+    return '$base ${AppLanguage.trCode('channel_silent_suffix')}';
   }
 
   static NotificationDetails buildNotificationDetails({

@@ -1137,7 +1137,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                         setModalState(() => isSubmitting = false);
                         AppDialogs.showToastModal(
                           context,
-                          message: response.message.isNotEmpty ? response.message : 'Failed to save experience',
+                          message: response.message.isNotEmpty ? response.message : context.tr('failed_save_experience'),
                           icon: Icons.error_outline_rounded,
                           iconColor: Colors.redAccent,
                         );
@@ -1351,7 +1351,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                         setModalState(() => isSubmitting = false);
                         AppDialogs.showToastModal(
                           context,
-                          message: response.message.isNotEmpty ? response.message : 'Failed to save education',
+                          message: response.message.isNotEmpty ? response.message : context.tr('failed_save_education'),
                           icon: Icons.error_outline_rounded,
                           iconColor: Colors.redAccent,
                         );
@@ -1499,7 +1499,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                         setModalState(() => isSubmitting = false);
                         AppDialogs.showToastModal(
                           context,
-                          message: response.message.isNotEmpty ? response.message : 'Failed to save skill',
+                          message: response.message.isNotEmpty ? response.message : context.tr('failed_save_skill'),
                           icon: Icons.error_outline_rounded,
                           iconColor: Colors.redAccent,
                         );
@@ -1949,7 +1949,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       if (activeKeyId.isEmpty) {
         AppDialogs.showToastModal(
           context,
-          message: 'Razorpay key ID is not configured on the server.',
+          message: context.tr('razorpay_key_missing'),
           icon: Icons.error_outline_rounded,
           iconColor: Colors.red,
           iconBgColor: const Color(0xFFFEE2E2),
@@ -1986,7 +1986,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         'amount': amountPaise,
         'currency': currency,
         'name': ApiConfig.payeeName,
-        'description': 'Profile Verification Fee',
+        'description': context.tr('profile_verification_fee'),
         if (prefill.isNotEmpty) 'prefill': prefill,
         if (resolvedContact.isNotEmpty || resolvedEmail.isNotEmpty)
           'readonly': {
@@ -2093,7 +2093,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                 if (!mounted) return;
                 AppDialogs.showToastModal(
                   context,
-                  message: 'ID photo (${mb.toStringAsFixed(1)} MB) must be 3 MB or less.',
+                  message: context.trParams('id_photo_max_3mb', {'size': mb.toStringAsFixed(1)}),
                   icon: Icons.warning_amber_rounded,
                   iconColor: Colors.orange,
                   iconBgColor: const Color(0xFFFEF3C7),
@@ -2987,9 +2987,21 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                     const SizedBox(width: 10),
                     const Icon(Icons.star_rounded, size: 14, color: Color(0xFFFFB800)),
                     const SizedBox(width: 2),
-                    Text(
-                      '5.0 (1 ${context.tr('review_singular')})',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context)),
+                    Builder(
+                      builder: (context) {
+                        final int headerReviewsCount = (_fullProfile?['reviews_count'] is num)
+                            ? (_fullProfile!['reviews_count'] as num).toInt()
+                            : (_user?.reviewsCount ?? 0);
+                        final dynamic rawHeaderRating = _fullProfile?['rating'] ?? _user?.rating;
+                        final double parsedHeaderRating = rawHeaderRating is num
+                            ? rawHeaderRating.toDouble()
+                            : (double.tryParse(rawHeaderRating?.toString() ?? '') ?? 0.0);
+                        final double headerRating = headerReviewsCount > 0 ? parsedHeaderRating : 0.0;
+                        return Text(
+                          '${headerRating.toStringAsFixed(1)} ($headerReviewsCount ${headerReviewsCount == 1 ? context.tr('review_singular') : context.tr('reviews')})',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context)),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -3046,8 +3058,12 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
   Widget _buildQuickStatsRow(Color primaryDark) {
     final dynamic rawRating = _fullProfile?['rating'] ?? _user?.rating;
+    final int parsedReviewsCount = (_fullProfile?['reviews_count'] is num)
+        ? (_fullProfile!['reviews_count'] as num).toInt()
+        : (_user?.reviewsCount ?? 0);
     final double parsedRating = rawRating is num ? rawRating.toDouble() : (double.tryParse(rawRating?.toString() ?? '') ?? 0.0);
-    final ratingDisplay = parsedRating > 0 ? '${parsedRating.toStringAsFixed(1)} ★' : context.tr('new_badge');
+    final double effectiveRating = parsedReviewsCount > 0 ? parsedRating : 0.0;
+    final ratingDisplay = '${effectiveRating.toStringAsFixed(1)} ★';
 
     return Row(
       children: [
@@ -3147,7 +3163,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         if (!mounted) return;
         AppDialogs.showToastModal(
           context,
-          message: 'Image size (${fileSizeInMB.toStringAsFixed(2)} MB) exceeds 3 MB limit.',
+          message: context.trParams('image_exceeds_3mb', {'size': fileSizeInMB.toStringAsFixed(2)}),
           icon: Icons.error_outline_rounded,
           iconColor: Colors.redAccent,
           iconBgColor: const Color(0xFFFEE2E2),
@@ -3848,7 +3864,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
-                                        empType,
+                                        AppLanguage.translateEmpType(empType),
                                         style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: primaryDark),
                                       ),
                                     ),
@@ -3964,9 +3980,12 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
               final bool isCurrent = edu['is_current'] == true || edu['is_current'] == 1;
               final desc = edu['description']?.toString();
 
-              String titleStr = degree;
+              String titleStr = AppLanguage.translateDegree(degree);
               if (fieldOfStudy != null && fieldOfStudy.isNotEmpty) {
-                titleStr += ' in $fieldOfStudy';
+                titleStr = context.trParams('in_relation', {
+                  'degree': titleStr,
+                  'field': fieldOfStudy,
+                });
               }
 
               String periodStr = '';

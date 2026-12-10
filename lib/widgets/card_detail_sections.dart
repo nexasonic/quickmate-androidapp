@@ -26,99 +26,114 @@ class CardQuickStatRow extends StatelessWidget {
 
     final (String label1, String val1, IconData icon1) = switch (cardType) {
       CardType.liveWork => (
-          'WORK TYPE',
-          card.workType ?? card.category?.name ?? 'Live Work',
+          context.tr('work_type_upper'),
+          card.workType ?? card.category?.trName(context) ?? cardType.trLabel(context),
           Icons.work_outline_rounded,
         ),
       CardType.service => (
-          'SERVICE TYPE',
-          card.category?.name ?? 'Service',
+          context.tr('service_type_upper'),
+          card.category?.trName(context) ?? cardType.trLabel(context),
           Icons.build_outlined,
         ),
       CardType.transport => (
-          'USAGE TYPE',
-          card.transportTypeLabel ?? (card.isTransportCargo ? 'Cargo' : 'Passenger'),
+          context.tr('usage_type_upper'),
+          (card.transportTypeLabel != null && AppLanguage.currentCode == 'en')
+              ? card.transportTypeLabel!
+              : (card.isTransportCargo ? context.tr('cargo') : context.tr('passenger')),
           card.isTransportCargo ? Icons.local_shipping_outlined : Icons.directions_car_outlined,
         ),
       CardType.job => (
-          'JOB TYPE',
-          card.jobTypeDisplay,
+          context.tr('job_type_upper'),
+          card.getTrJobTypeDisplay(context),
           Icons.work_outline_rounded,
         ),
       CardType.freelancer => (
-          'EXPERTISE',
-          card.expertiseLevelDisplay,
+          context.tr('expertise_upper'),
+          card.getTrExpertiseLevelDisplay(context),
           Icons.workspace_premium_outlined,
         ),
       CardType.business => (
-          'STORE TYPE',
-          card.businessType ?? card.category?.name ?? 'Retail Store',
+          context.tr('store_type_upper'),
+          card.businessType ?? card.category?.trName(context) ?? context.tr('retail_store'),
           Icons.storefront_outlined,
         ),
     };
 
     final (String label2, String val2, IconData icon2) = switch (cardType) {
       CardType.liveWork => (
-          'SERVICE AREA',
-          card.serviceArea ?? card.location ?? 'Nearby',
+          context.tr('service_area_upper'),
+          card.serviceArea ?? card.location ?? context.tr('nearby'),
           Icons.location_on_outlined,
         ),
       CardType.service => (
-          'SERVICE AREA',
-          card.serviceArea ?? card.location ?? 'Local Area',
+          context.tr('service_area_upper'),
+          card.serviceArea ?? card.location ?? context.tr('local_area'),
           Icons.location_on_outlined,
         ),
       CardType.transport => (
-          'VEHICLE',
-          card.displayVehicleLabel.isNotEmpty ? card.displayVehicleLabel : 'Vehicle',
+          context.tr('vehicle_upper'),
+          card.displayVehicleLabel.isNotEmpty ? card.displayVehicleLabel : context.tr('vehicle_label'),
           Icons.directions_bus_outlined,
         ),
       CardType.job => (
-          'WORKPLACE',
-          card.isRemote ? 'Remote' : (card.location ?? 'On-Site'),
+          context.tr('workplace_upper'),
+          card.isRemote ? context.tr('remote') : (card.location ?? context.tr('on_site')),
           card.isRemote ? Icons.public_rounded : Icons.location_on_outlined,
         ),
       CardType.freelancer => (
-          'AVAILABILITY',
-          card.availability ?? 'Flexible',
+          context.tr('availability_upper'),
+          card.availability != null ? AppLanguage.translateAvailabilityText(card.availability) : context.tr('flexible'),
           Icons.schedule_rounded,
         ),
       CardType.business => (
-          'INDUSTRY',
-          card.industry ?? card.category?.name ?? 'Local',
+          context.tr('industry_upper'),
+          card.industry ?? card.category?.trName(context) ?? context.tr('local'),
           Icons.category_outlined,
         ),
     };
 
+    final rateKey = (card.rateType ?? 'hourly').toLowerCase();
+    final rateLabel = switch (rateKey) {
+      'hourly' => context.tr('hourly').toUpperCase(),
+      'fixed' => context.tr('fixed_project').toUpperCase(),
+      'negotiable' => context.tr('negotiable').toUpperCase(),
+      _ => card.rateType!.toUpperCase(),
+    };
+
     final (String label3, String val3, IconData icon3) = switch (cardType) {
       CardType.liveWork => (
-          'VALIDITY',
-          card.expiryHours != null ? '${card.expiryHours}h Live' : card.getTrFormattedExpiresIn(context, shortOnly: true),
+          context.tr('validity_upper'),
+          card.expiryHours != null
+              ? context.trParams('hours_live', {'hours': '${card.expiryHours}'})
+              : card.getTrFormattedExpiresIn(context, shortOnly: true),
           Icons.timer_outlined,
         ),
       CardType.service => (
-          'AVAILABLE DAYS',
-          card.availableDays ?? card.availability ?? 'Available',
+          context.tr('available_days_upper'),
+          card.availableDays ??
+              (card.availability != null
+                  ? AppLanguage.translateAvailabilityText(card.availability)
+                  : context.tr('available')),
           Icons.calendar_today_outlined,
         ),
       CardType.transport => (
-          card.isTransportCargo ? 'LOAD / SIZE' : 'SEATING',
-          card.displayCapacity,
+          card.isTransportCargo ? context.tr('load_size_upper') : context.tr('seating_upper'),
+          card.getTrDisplayCapacity(context),
           card.isTransportCargo ? Icons.inventory_2_outlined : Icons.airline_seat_recline_normal_rounded,
         ),
       CardType.job => (
-          'EXPERIENCE',
-          card.experienceRequired ?? 'Any Exp',
+          context.tr('experience_upper'),
+          card.experienceRequired ?? context.tr('any_exp'),
           Icons.trending_up_rounded,
         ),
       CardType.freelancer => (
-          'RATE TYPE',
-          (card.rateType ?? 'Hourly').toUpperCase(),
+          context.tr('rate_type_upper'),
+          rateLabel,
           Icons.payments_outlined,
         ),
       CardType.business => (
-          'OPERATING',
-          card.workingHoursDisplay ?? 'Mon-Sat 9AM-8PM',
+          context.tr('operating_upper'),
+          card.workingHoursDisplay ?? context.tr('mon_sat_hours_default'),
           Icons.schedule_rounded,
         ),
     };
@@ -231,88 +246,105 @@ class CardTypeSpecificationsSection extends StatelessWidget {
 
     if (cardType == CardType.liveWork) {
       if (card.workType != null && card.workType!.isNotEmpty) {
-        rows.add(_DetailSpecRowData(Icons.work_outline_rounded, 'Work Type', card.workType!));
+        rows.add(_DetailSpecRowData(Icons.work_outline_rounded, context.tr('work_type_label'), card.workType!));
       }
       if (card.experienceYears != null && card.experienceYears! > 0) {
-        rows.add(_DetailSpecRowData(Icons.workspace_premium_outlined, 'Experience', '${card.experienceYears} years'));
+        rows.add(_DetailSpecRowData(
+          Icons.workspace_premium_outlined,
+          context.tr('experience'),
+          context.trParams('years_value', {'count': '${card.experienceYears}'}),
+        ));
       }
-      rows.add(_DetailSpecRowData(Icons.timer_outlined, 'Live Duration', card.availability ?? '${card.expiryHours ?? 24} hours'));
+      rows.add(_DetailSpecRowData(
+        Icons.timer_outlined,
+        context.tr('live_duration'),
+        card.availability != null
+            ? AppLanguage.translateAvailabilityText(card.availability)
+            : context.trParams('hours_value', {'count': '${card.expiryHours ?? 24}'}),
+      ));
     } else if (cardType == CardType.service) {
       if (card.category != null) {
-        rows.add(_DetailSpecRowData(Icons.category_outlined, 'Category', card.category!.name));
+        rows.add(_DetailSpecRowData(Icons.category_outlined, context.tr('category'), card.category!.trName(context)));
       }
       if (card.availableDays != null && card.availableDays!.isNotEmpty) {
-        rows.add(_DetailSpecRowData(Icons.calendar_today_outlined, 'Available Days', card.availableDays!));
+        rows.add(_DetailSpecRowData(Icons.calendar_today_outlined, context.tr('available_days_label'), card.availableDays!));
       }
       if (card.availableTiming != null && card.availableTiming!.isNotEmpty) {
-        rows.add(_DetailSpecRowData(Icons.schedule_outlined, 'Available Timing', card.availableTiming!));
+        rows.add(_DetailSpecRowData(Icons.schedule_outlined, context.tr('available_timing_label'), card.availableTiming!));
       }
       if (card.serviceArea != null && card.serviceArea!.isNotEmpty) {
-        rows.add(_DetailSpecRowData(Icons.map_outlined, 'Service Area', card.serviceArea!));
+        rows.add(_DetailSpecRowData(Icons.map_outlined, context.tr('service_area_label'), card.serviceArea!));
       }
     } else if (cardType == CardType.transport) {
       rows.add(_DetailSpecRowData(
         Icons.commute_outlined,
-        'Usage Type',
-        card.transportTypeLabel ?? (card.isTransportCargo ? 'Cargo / Goods' : 'Passenger'),
+        context.tr('usage_type_label'),
+        (card.transportTypeLabel != null && AppLanguage.currentCode == 'en')
+            ? card.transportTypeLabel!
+            : (card.isTransportCargo ? context.tr('cargo_goods') : context.tr('passenger')),
       ));
       if (card.displayVehicleLabel.isNotEmpty) {
-        rows.add(_DetailSpecRowData(Icons.directions_bus_outlined, 'Vehicle', card.displayVehicleLabel));
+        rows.add(_DetailSpecRowData(Icons.directions_bus_outlined, context.tr('vehicle_label'), card.displayVehicleLabel));
       }
       rows.add(_DetailSpecRowData(
         card.isTransportCargo ? Icons.inventory_2_outlined : Icons.airline_seat_recline_normal_rounded,
-        card.isTransportCargo ? 'Goods / Load Size' : 'Passengers',
-        card.displayCapacity,
+        card.isTransportCargo ? context.tr('goods_load_size') : context.tr('passengers_label'),
+        card.getTrDisplayCapacity(context),
       ));
       rows.add(_DetailSpecRowData(
         card.useLiveLocation ? Icons.my_location_rounded : Icons.location_on_outlined,
-        'Location Mode',
-        card.useLiveLocation ? 'Live GPS Location' : (card.location ?? 'Fixed Location'),
+        context.tr('location_mode'),
+        card.useLiveLocation ? context.tr('live_gps_location') : (card.location ?? context.tr('fixed_location')),
       ));
     } else if (cardType == CardType.job) {
-      rows.add(_DetailSpecRowData(Icons.badge_outlined, 'Job Type', card.jobTypeDisplay));
-      rows.add(_DetailSpecRowData(Icons.payments_outlined, 'Offered Salary', card.getTrFormattedPrice(context)));
+      rows.add(_DetailSpecRowData(Icons.badge_outlined, context.tr('job_type_label'), card.getTrJobTypeDisplay(context)));
+      rows.add(_DetailSpecRowData(Icons.payments_outlined, context.tr('offered_salary_label'), card.getTrFormattedPrice(context)));
+      final vacCount = card.vacancies ?? 1;
       rows.add(_DetailSpecRowData(
         Icons.people_outline_rounded,
-        'Vacancies',
-        '${card.vacancies ?? 1} ${(card.vacancies ?? 1) > 1 ? "Openings" : "Opening"}',
+        context.tr('vacancies_label'),
+        '$vacCount ${vacCount > 1 ? context.tr('openings_plural') : context.tr('opening_singular')}',
       ));
       rows.add(_DetailSpecRowData(
         card.isRemote ? Icons.public_rounded : Icons.business_outlined,
-        'Workplace',
-        card.isRemote ? 'Remote Friendly' : (card.location ?? 'On-Site'),
+        context.tr('workplace_label'),
+        card.isRemote ? context.tr('remote_friendly') : (card.location ?? context.tr('on_site')),
       ));
       if (card.experienceRequired != null && card.experienceRequired!.isNotEmpty) {
-        rows.add(_DetailSpecRowData(Icons.trending_up_rounded, 'Experience', card.experienceRequired!));
+        rows.add(_DetailSpecRowData(Icons.trending_up_rounded, context.tr('experience'), card.experienceRequired!));
       }
       if (card.educationRequired != null && card.educationRequired!.isNotEmpty) {
-        rows.add(_DetailSpecRowData(Icons.school_outlined, 'Education', card.educationRequired!));
+        rows.add(_DetailSpecRowData(Icons.school_outlined, context.tr('education_label'), card.educationRequired!));
       }
     } else if (cardType == CardType.freelancer) {
-      rows.add(_DetailSpecRowData(Icons.workspace_premium_outlined, 'Expertise Level', card.expertiseLevelDisplay));
-      rows.add(_DetailSpecRowData(Icons.payments_outlined, 'Rate / Pricing', card.getTrFormattedPrice(context)));
+      rows.add(_DetailSpecRowData(Icons.workspace_premium_outlined, context.tr('expertise_level_label'), card.getTrExpertiseLevelDisplay(context)));
+      rows.add(_DetailSpecRowData(Icons.payments_outlined, context.tr('rate_pricing_label'), card.getTrFormattedPrice(context)));
       if (card.availability != null && card.availability!.isNotEmpty) {
-        rows.add(_DetailSpecRowData(Icons.schedule_outlined, 'Availability', card.availability!));
+        rows.add(_DetailSpecRowData(
+          Icons.schedule_outlined,
+          context.tr('availability'),
+          AppLanguage.translateAvailabilityText(card.availability),
+        ));
       }
       rows.add(_DetailSpecRowData(
         card.isRemote ? Icons.public_rounded : Icons.location_on_outlined,
-        'Work Mode',
-        card.isRemote ? 'Remote & On-Site' : (card.location ?? 'Local Area'),
+        context.tr('work_mode_label'),
+        card.isRemote ? context.tr('remote_and_onsite') : (card.location ?? context.tr('local_area')),
       ));
     } else if (cardType == CardType.business) {
       if (card.businessType != null && card.businessType!.isNotEmpty) {
-        rows.add(_DetailSpecRowData(Icons.storefront_outlined, 'Store Type', card.businessType!));
+        rows.add(_DetailSpecRowData(Icons.storefront_outlined, context.tr('store_type_label'), card.businessType!));
       }
       if (card.industry != null && card.industry!.isNotEmpty) {
-        rows.add(_DetailSpecRowData(Icons.domain_outlined, 'Industry', card.industry!));
+        rows.add(_DetailSpecRowData(Icons.domain_outlined, context.tr('industry_label'), card.industry!));
       }
       if (card.workingHoursDisplay != null && card.workingHoursDisplay!.isNotEmpty) {
-        rows.add(_DetailSpecRowData(Icons.schedule_outlined, 'Operating Hours', card.workingHoursDisplay!));
+        rows.add(_DetailSpecRowData(Icons.schedule_outlined, context.tr('operating_hours_label'), card.workingHoursDisplay!));
       }
       if (card.email != null && card.email!.isNotEmpty) {
         rows.add(_DetailSpecRowData(
           Icons.email_outlined,
-          'Business Email',
+          context.tr('business_email_label'),
           card.email!,
           onTap: () => _launchExternal('mailto:${card.email!}'),
         ));
@@ -321,12 +353,12 @@ class CardTypeSpecificationsSection extends StatelessWidget {
 
     final tags = card.displayTags;
     final tagsTitle = switch (cardType) {
-      CardType.service => 'Tools Used',
-      CardType.transport => 'Vehicle Features',
-      CardType.job => 'Required Skills',
-      CardType.freelancer => 'Skills & Expertise',
-      CardType.business => 'Business Highlights',
-      CardType.liveWork => 'Skills & Services',
+      CardType.service => context.tr('tools_used'),
+      CardType.transport => context.tr('vehicle_features'),
+      CardType.job => context.tr('required_skills'),
+      CardType.freelancer => context.tr('skills_expertise'),
+      CardType.business => context.tr('business_highlights'),
+      CardType.liveWork => context.tr('skills_and_services'),
     };
 
     final UserModel? owner = card.user;
@@ -364,8 +396,8 @@ class CardTypeSpecificationsSection extends StatelessWidget {
                     ),
                     child: Text(
                       card.latestPost!.badgeText?.isNotEmpty == true
-                          ? card.latestPost!.badgeText!
-                          : card.latestPost!.postType.toUpperCase(),
+                          ? AppLanguage.translateBadgeText(card.latestPost!.badgeText)
+                          : AppLanguage.translateBadgeText(card.latestPost!.postType),
                       style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900),
                     ),
                   ),
@@ -391,7 +423,7 @@ class CardTypeSpecificationsSection extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Offers ->',
+                    context.tr('offers_arrow'),
                     style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: accent),
                   ),
                 ],
@@ -480,7 +512,7 @@ class CardTypeSpecificationsSection extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'PORTFOLIO',
+                          context.tr('portfolio_upper'),
                           style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: accent),
                         ),
                         Text(
@@ -546,7 +578,7 @@ class CardTypeSpecificationsSection extends StatelessWidget {
         // Direct Contact & Business Social Links
         if (hasDirectContacts) ...[
           Text(
-            'Direct Contact & Links',
+            context.tr('direct_contact_links'),
             style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.bold,
@@ -561,14 +593,14 @@ class CardTypeSpecificationsSection extends StatelessWidget {
               if (owner.showPhone && (owner.phone?.isNotEmpty ?? false))
                 _ContactActionChip(
                   icon: Icons.call_rounded,
-                  label: 'Call ${owner.phone}',
+                  label: context.trParams('call_phone', {'phone': owner.phone!}),
                   color: const Color(0xFF2563EB),
                   onTap: () => _launchExternal('tel:${owner.phone}'),
                 ),
               if (owner.showWhatsapp && (owner.whatsapp?.isNotEmpty ?? false))
                 _ContactActionChip(
                   icon: Icons.chat_rounded,
-                  label: 'WhatsApp',
+                  label: context.tr('whatsapp'),
                   color: const Color(0xFF059669),
                   onTap: () {
                     final digits = owner.whatsapp!.replaceAll(RegExp(r'[^0-9]'), '');
@@ -578,7 +610,7 @@ class CardTypeSpecificationsSection extends StatelessWidget {
               if (owner.showSocialLinks && (owner.website?.isNotEmpty ?? false))
                 _ContactActionChip(
                   icon: Icons.language_rounded,
-                  label: 'Website',
+                  label: context.tr('website'),
                   color: const Color(0xFF475569),
                   onTap: () => _launchExternal(owner.website!),
                 ),
@@ -690,7 +722,7 @@ class _BusinessItemsTabViewState extends State<BusinessItemsTabView> {
         TextField(
           onChanged: (v) => setState(() => _search = v.trim()),
           decoration: InputDecoration(
-            hintText: 'Search menu or catalog items...',
+            hintText: context.tr('search_menu_items_hint'),
             prefixIcon: const Icon(Icons.search_rounded, size: 19, color: accent),
             filled: true,
             fillColor: AppTheme.surface(context),
@@ -717,7 +749,10 @@ class _BusinessItemsTabViewState extends State<BusinessItemsTabView> {
                 final cat = categories[idx];
                 final active = _selectedCat == cat;
                 return ChoiceChip(
-                  label: Text(cat, style: TextStyle(fontSize: 11, color: active ? Colors.white : AppTheme.textPrimary(context))),
+                  label: Text(
+                    cat == 'All' ? context.tr('all') : cat,
+                    style: TextStyle(fontSize: 11, color: active ? Colors.white : AppTheme.textPrimary(context)),
+                  ),
                   selected: active,
                   selectedColor: accent,
                   backgroundColor: AppTheme.surface(context),
@@ -742,12 +777,12 @@ class _BusinessItemsTabViewState extends State<BusinessItemsTabView> {
                 const Icon(Icons.restaurant_menu_rounded, size: 40, color: accent),
                 const SizedBox(height: 8),
                 Text(
-                  'No items listed yet',
+                  context.tr('no_items_listed_yet'),
                   style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context)),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Chat directly with the store for item pricing & availability.',
+                  context.tr('no_items_listed_desc'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(context)),
                 ),
@@ -852,7 +887,7 @@ class _BusinessItemsTabViewState extends State<BusinessItemsTabView> {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  item.isAvailable ? context.tr('available') : 'Out of Stock',
+                                  item.isAvailable ? context.tr('available') : context.tr('out_of_stock'),
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
@@ -903,12 +938,12 @@ class BusinessPostsTabView extends StatelessWidget {
             const Icon(Icons.campaign_outlined, size: 42, color: accent),
             const SizedBox(height: 8),
             Text(
-              'No active offers right now',
+              context.tr('no_active_offers_now'),
               style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context)),
             ),
             const SizedBox(height: 4),
             Text(
-              'Check back later for deals, new arrivals & store announcements.',
+              context.tr('no_active_offers_desc'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(context)),
             ),
@@ -959,8 +994,8 @@ class BusinessPostsTabView extends StatelessWidget {
                               ),
                               child: Text(
                                 post.badgeText?.isNotEmpty == true
-                                    ? post.badgeText!
-                                    : post.postType.toUpperCase(),
+                                    ? AppLanguage.translateBadgeText(post.badgeText)
+                                    : AppLanguage.translateBadgeText(post.postType),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 10,
@@ -970,7 +1005,7 @@ class BusinessPostsTabView extends StatelessWidget {
                             ),
                             if (post.postedAtHuman != null && post.postedAtHuman!.isNotEmpty)
                               Text(
-                                post.postedAtHuman!,
+                                AppLanguage.translateHumanTime(post.postedAtHuman!),
                                 style: TextStyle(fontSize: 11, color: AppTheme.textSecondary(context)),
                               ),
                           ],

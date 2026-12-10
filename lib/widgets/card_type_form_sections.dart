@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/app_language.dart';
 import '../core/app_theme.dart';
 import '../models/card_type.dart';
 import '../services/presence_service.dart';
@@ -127,7 +128,9 @@ class MultiTypeCardDraft {
         vacanciesCtrl = TextEditingController(text: vacancies != null ? '$vacancies' : '1'),
         experienceReqCtrl = TextEditingController(text: experienceRequired ?? ''),
         educationReqCtrl = TextEditingController(text: educationRequired ?? ''),
-        availabilityCtrl = TextEditingController(text: availability ?? 'Full-time Weekdays'),
+        availabilityCtrl = TextEditingController(
+          text: availability ?? AppLanguage.trCode('default_availability_weekdays'),
+        ),
         expertiseLevel = expertiseLevel ?? 'mid',
         rateType = rateType ?? 'hourly',
         rateMinCtrl = TextEditingController(text: _numStr(rateMin)),
@@ -135,7 +138,9 @@ class MultiTypeCardDraft {
         portfolioUrlCtrl = TextEditingController(text: portfolioUrl ?? ''),
         businessTypeCtrl = TextEditingController(text: businessType ?? ''),
         industryCtrl = TextEditingController(text: industry ?? ''),
-        workingDaysCtrl = TextEditingController(text: workingDays ?? 'Mon - Sat'),
+        workingDaysCtrl = TextEditingController(
+          text: workingDays ?? AppLanguage.trCode('working_days_default'),
+        ),
         workingHoursCtrl = TextEditingController(text: workingHoursText ?? '9:00 AM - 8:00 PM'),
         emailCtrl = TextEditingController(text: email ?? ''),
         facebookCtrl = TextEditingController(text: facebook ?? ''),
@@ -225,7 +230,7 @@ class CardTypeSpecificFormFields extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _lbl(context, 'LOCATION *'),
+            _lbl(context, context.tr('location_req_upper')),
             GestureDetector(
               onTap: () {
                 refreshModal(() {
@@ -235,13 +240,13 @@ class CardTypeSpecificFormFields extends StatelessWidget {
                 });
               },
               child: Text(
-                'Use Current GPS',
+                context.tr('use_current_gps'),
                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accent),
               ),
             ),
           ],
         ),
-        _input(context, draft.locationCtrl, 'e.g. Kochi, Kerala', accent),
+        _input(context, draft.locationCtrl, context.tr('location_city_hint'), accent),
         const SizedBox(height: 12),
       ],
     );
@@ -263,7 +268,7 @@ class CardTypeSpecificFormFields extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _lbl(context, 'VALIDITY (DAYS, 1–30) *'),
+        _lbl(context, context.tr('validity_days_upper')),
         DropdownButtonFormField<int>(
           initialValue: _safeValidity(draft.expiryDays),
           dropdownColor: AppTheme.surface(context),
@@ -272,7 +277,11 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               .map(
                 (d) => DropdownMenuItem(
                   value: d,
-                  child: Text(d == 30 ? '30 Days (Max)' : '$d Days'),
+                  child: Text(
+                    d == 30
+                        ? context.tr('days_max_30')
+                        : context.trParams('days_count', {'count': '$d'}),
+                  ),
                 ),
               )
               .toList(),
@@ -304,12 +313,19 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'FROM DAY *'),
+                  _lbl(context, context.tr('from_day_upper')),
                   DropdownButtonFormField<String>(
                     initialValue: safeFromDay,
                     dropdownColor: AppTheme.surface(context),
                     decoration: _dec(context, accent),
-                    items: _weekDays.map((d) => DropdownMenuItem(value: d, child: Text(d, style: const TextStyle(fontSize: 12)))).toList(),
+                    items: _weekDays
+                        .map(
+                          (d) => DropdownMenuItem(
+                            value: d,
+                            child: Text(AppLanguage.translateDayName(d), style: const TextStyle(fontSize: 12)),
+                          ),
+                        )
+                        .toList(),
                     onChanged: (v) {
                       if (v != null) refreshModal(() => draft.availableFromDay = v);
                     },
@@ -322,12 +338,19 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'TO DAY *'),
+                  _lbl(context, context.tr('to_day_upper')),
                   DropdownButtonFormField<String>(
                     initialValue: safeToDay,
                     dropdownColor: AppTheme.surface(context),
                     decoration: _dec(context, accent),
-                    items: _weekDays.map((d) => DropdownMenuItem(value: d, child: Text(d, style: const TextStyle(fontSize: 12)))).toList(),
+                    items: _weekDays
+                        .map(
+                          (d) => DropdownMenuItem(
+                            value: d,
+                            child: Text(AppLanguage.translateDayName(d), style: const TextStyle(fontSize: 12)),
+                          ),
+                        )
+                        .toList(),
                     onChanged: (v) {
                       if (v != null) refreshModal(() => draft.availableToDay = v);
                     },
@@ -344,7 +367,7 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'FROM TIME *'),
+                  _lbl(context, context.tr('from_time_upper')),
                   _input(context, draft.availableFromTimeCtrl, '09:00', accent),
                 ],
               ),
@@ -354,7 +377,7 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'TO TIME *'),
+                  _lbl(context, context.tr('to_time_upper')),
                   _input(context, draft.availableToTimeCtrl, '18:00', accent),
                 ],
               ),
@@ -369,15 +392,15 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'PRICE TYPE *'),
+                  _lbl(context, context.tr('price_type_upper')),
                   DropdownButtonFormField<String>(
                     initialValue: safePriceType,
                     dropdownColor: AppTheme.surface(context),
                     decoration: _dec(context, accent),
-                    items: const [
-                      DropdownMenuItem(value: 'Negotiable', child: Text('Negotiable', style: TextStyle(fontSize: 12))),
-                      DropdownMenuItem(value: 'Fixed Price', child: Text('Fixed Price', style: TextStyle(fontSize: 12))),
-                      DropdownMenuItem(value: 'Per Hour', child: Text('Not Fixed (Hourly)', style: TextStyle(fontSize: 12))),
+                    items: [
+                      DropdownMenuItem(value: 'Negotiable', child: Text(context.tr('negotiable'), style: const TextStyle(fontSize: 12))),
+                      DropdownMenuItem(value: 'Fixed Price', child: Text(context.tr('fixed_price'), style: const TextStyle(fontSize: 12))),
+                      DropdownMenuItem(value: 'Per Hour', child: Text(context.tr('not_fixed_hourly'), style: const TextStyle(fontSize: 12))),
                     ],
                     onChanged: onServicePriceTypeChanged,
                   ),
@@ -389,12 +412,19 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'PRICE UNIT'),
+                  _lbl(context, context.tr('price_unit_upper')),
                   DropdownButtonFormField<String>(
                     initialValue: priceUnits.contains(draft.servicePriceUnit) ? draft.servicePriceUnit : priceUnits.first,
                     dropdownColor: AppTheme.surface(context),
                     decoration: _dec(context, accent),
-                    items: priceUnits.map((u) => DropdownMenuItem(value: u, child: Text(u, style: const TextStyle(fontSize: 12)))).toList(),
+                    items: priceUnits
+                        .map(
+                          (u) => DropdownMenuItem(
+                            value: u,
+                            child: Text(AppLanguage.translateServiceUnit(u), style: const TextStyle(fontSize: 12)),
+                          ),
+                        )
+                        .toList(),
                     onChanged: (v) {
                       if (v != null) refreshModal(() => draft.servicePriceUnit = v);
                     },
@@ -406,8 +436,8 @@ class CardTypeSpecificFormFields extends StatelessWidget {
         ),
         if (servicePriceType != null && servicePriceType != 'Negotiable') ...[
           const SizedBox(height: 12),
-          _lbl(context, 'PRICE / AMOUNT (INR)'),
-          _input(context, priceController, 'e.g. 500', accent, keyboardType: TextInputType.number),
+          _lbl(context, context.tr('price_amount_inr_upper')),
+          _input(context, priceController, context.tr('hint_500'), accent, keyboardType: TextInputType.number),
         ],
         const SizedBox(height: 12),
       ],
@@ -419,14 +449,14 @@ class CardTypeSpecificFormFields extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _lbl(context, 'TRANSPORT USAGE TYPE *'),
+        _lbl(context, context.tr('transport_usage_type_upper')),
         Row(
           children: [
             Expanded(
               child: _toggleTile(
                 context,
-                title: 'Passenger Vehicle',
-                subtitle: 'Auto, Taxi, Bus',
+                title: context.tr('passenger_vehicle'),
+                subtitle: context.tr('passenger_vehicle_sub'),
                 selected: !isCargo,
                 accent: accent,
                 onTap: () => refreshModal(() => draft.transportType = 'passenger'),
@@ -436,8 +466,8 @@ class CardTypeSpecificFormFields extends StatelessWidget {
             Expanded(
               child: _toggleTile(
                 context,
-                title: 'Cargo / Goods',
-                subtitle: 'Pickup, Mini Lorry',
+                title: context.tr('cargo_goods'),
+                subtitle: context.tr('cargo_goods_sub'),
                 selected: isCargo,
                 accent: const Color(0xFFD97706),
                 onTap: () => refreshModal(() => draft.transportType = 'cargo'),
@@ -447,11 +477,11 @@ class CardTypeSpecificFormFields extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         if (!isCargo) ...[
-          _lbl(context, 'PASSENGER CAPACITY (SEATS 1–120) *'),
-          _input(context, draft.passengerCapacityCtrl, 'e.g. 4, 7, 17', accent, keyboardType: TextInputType.number),
+          _lbl(context, context.tr('passenger_capacity_upper')),
+          _input(context, draft.passengerCapacityCtrl, context.tr('passenger_capacity_hint'), accent, keyboardType: TextInputType.number),
         ] else ...[
-          _lbl(context, 'GOODS / CARGO LOAD CAPACITY *'),
-          _input(context, draft.cargoSizeCtrl, 'e.g. 1.5 Ton · 8ft Open Body', accent),
+          _lbl(context, context.tr('cargo_capacity_upper')),
+          _input(context, draft.cargoSizeCtrl, context.tr('cargo_capacity_hint'), accent),
         ],
         const SizedBox(height: 12),
         Row(
@@ -460,8 +490,8 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'VEHICLE MAKE *'),
-                  _input(context, draft.vehicleMakeCtrl, 'e.g. Toyota, Tata', accent),
+                  _lbl(context, context.tr('vehicle_make_upper')),
+                  _input(context, draft.vehicleMakeCtrl, context.tr('vehicle_make_hint'), accent),
                 ],
               ),
             ),
@@ -470,8 +500,8 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'VEHICLE MODEL *'),
-                  _input(context, draft.vehicleModelCtrl, 'e.g. Innova, Ace', accent),
+                  _lbl(context, context.tr('vehicle_model_upper')),
+                  _input(context, draft.vehicleModelCtrl, context.tr('vehicle_model_hint'), accent),
                 ],
               ),
             ),
@@ -480,15 +510,15 @@ class CardTypeSpecificFormFields extends StatelessWidget {
         const SizedBox(height: 10),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Use Live GPS Location', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-          subtitle: const Text('Show real-time location automatically', style: TextStyle(fontSize: 11)),
+          title: Text(context.tr('use_live_gps_location'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+          subtitle: Text(context.tr('show_realtime_location_sub'), style: const TextStyle(fontSize: 11)),
           value: draft.useLiveLocation,
           activeThumbColor: accent,
           onChanged: (v) => refreshModal(() => draft.useLiveLocation = v),
         ),
         if (!draft.useLiveLocation) _buildLocationBlock(context, accent),
         _buildValidityDaysField(context, accent),
-        _lbl(context, 'PRICING FORMAT *'),
+        _lbl(context, context.tr('pricing_format_upper')),
         DropdownButtonFormField<String>(
           initialValue: _pickSafe(
             draft.transportPriceType,
@@ -497,12 +527,12 @@ class CardTypeSpecificFormFields extends StatelessWidget {
           ),
           dropdownColor: AppTheme.surface(context),
           decoration: _dec(context, accent),
-          items: const [
-            DropdownMenuItem(value: 'per_km', child: Text('Per km')),
-            DropdownMenuItem(value: 'per_hour', child: Text('Per hour')),
-            DropdownMenuItem(value: 'per_day', child: Text('Per day')),
-            DropdownMenuItem(value: 'fixed_trip', child: Text('Fixed trip')),
-            DropdownMenuItem(value: 'negotiable', child: Text('Negotiable')),
+          items: [
+            DropdownMenuItem(value: 'per_km', child: Text(context.tr('fmt_per_km'))),
+            DropdownMenuItem(value: 'per_hour', child: Text(context.tr('fmt_per_hour'))),
+            DropdownMenuItem(value: 'per_day', child: Text(context.tr('fmt_per_day'))),
+            DropdownMenuItem(value: 'fixed_trip', child: Text(context.tr('fmt_fixed_trip'))),
+            DropdownMenuItem(value: 'negotiable', child: Text(context.tr('negotiable'))),
           ],
           onChanged: (v) {
             if (v != null) refreshModal(() => draft.transportPriceType = v);
@@ -510,8 +540,8 @@ class CardTypeSpecificFormFields extends StatelessWidget {
         ),
         if (draft.transportPriceType != 'negotiable') ...[
           const SizedBox(height: 12),
-          _lbl(context, 'PRICE (INR) *'),
-          _input(context, priceController, 'e.g. 24', accent, keyboardType: TextInputType.number),
+          _lbl(context, context.tr('price_inr_req_upper')),
+          _input(context, priceController, context.tr('hint_24'), accent, keyboardType: TextInputType.number),
         ],
         const SizedBox(height: 12),
       ],
@@ -529,7 +559,7 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'JOB TYPE *'),
+                  _lbl(context, context.tr('job_type_req_upper')),
                   DropdownButtonFormField<String>(
                     initialValue: _pickSafe(
                       draft.jobType,
@@ -538,12 +568,12 @@ class CardTypeSpecificFormFields extends StatelessWidget {
                     ),
                     dropdownColor: AppTheme.surface(context),
                     decoration: _dec(context, accent),
-                    items: const [
-                      DropdownMenuItem(value: 'full_time', child: Text('Full-Time', style: TextStyle(fontSize: 12))),
-                      DropdownMenuItem(value: 'part_time', child: Text('Part-Time', style: TextStyle(fontSize: 12))),
-                      DropdownMenuItem(value: 'contract', child: Text('Contract', style: TextStyle(fontSize: 12))),
-                      DropdownMenuItem(value: 'freelance', child: Text('Freelance', style: TextStyle(fontSize: 12))),
-                      DropdownMenuItem(value: 'internship', child: Text('Internship', style: TextStyle(fontSize: 12))),
+                    items: [
+                      DropdownMenuItem(value: 'full_time', child: Text(context.tr('full_time'), style: const TextStyle(fontSize: 12))),
+                      DropdownMenuItem(value: 'part_time', child: Text(context.tr('part_time'), style: const TextStyle(fontSize: 12))),
+                      DropdownMenuItem(value: 'contract', child: Text(context.tr('contract_label'), style: const TextStyle(fontSize: 12))),
+                      DropdownMenuItem(value: 'freelance', child: Text(context.tr('freelance_label'), style: const TextStyle(fontSize: 12))),
+                      DropdownMenuItem(value: 'internship', child: Text(context.tr('internship_label'), style: const TextStyle(fontSize: 12))),
                     ],
                     onChanged: (v) {
                       if (v != null) refreshModal(() => draft.jobType = v);
@@ -557,15 +587,15 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'VACANCIES'),
-                  _input(context, draft.vacanciesCtrl, 'e.g. 2', accent, keyboardType: TextInputType.number),
+                  _lbl(context, context.tr('vacancies_upper')),
+                  _input(context, draft.vacanciesCtrl, context.tr('hint_2'), accent, keyboardType: TextInputType.number),
                 ],
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        _lbl(context, 'SALARY TYPE *'),
+        _lbl(context, context.tr('salary_type_req_upper')),
         DropdownButtonFormField<String>(
           initialValue: _pickSafe(
             draft.salaryType,
@@ -574,10 +604,10 @@ class CardTypeSpecificFormFields extends StatelessWidget {
           ),
           dropdownColor: AppTheme.surface(context),
           decoration: _dec(context, accent),
-          items: const [
-            DropdownMenuItem(value: 'negotiable', child: Text('Negotiable')),
-            DropdownMenuItem(value: 'fixed', child: Text('Fixed Salary')),
-            DropdownMenuItem(value: 'range', child: Text('Salary Range')),
+          items: [
+            DropdownMenuItem(value: 'negotiable', child: Text(context.tr('negotiable'))),
+            DropdownMenuItem(value: 'fixed', child: Text(context.tr('fixed_salary'))),
+            DropdownMenuItem(value: 'range', child: Text(context.tr('salary_range'))),
           ],
           onChanged: (v) {
             if (v != null) refreshModal(() => draft.salaryType = v);
@@ -591,8 +621,13 @@ class CardTypeSpecificFormFields extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _lbl(context, draft.salaryType == 'range' ? 'SALARY MIN (INR)' : 'SALARY (INR)'),
-                    _input(context, draft.salaryMinCtrl, 'e.g. 25000', accent, keyboardType: TextInputType.number),
+                    _lbl(
+                      context,
+                      draft.salaryType == 'range'
+                          ? context.tr('salary_min_inr_upper')
+                          : context.tr('salary_inr_upper'),
+                    ),
+                    _input(context, draft.salaryMinCtrl, context.tr('hint_25000'), accent, keyboardType: TextInputType.number),
                   ],
                 ),
               ),
@@ -602,8 +637,8 @@ class CardTypeSpecificFormFields extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _lbl(context, 'SALARY MAX (INR)'),
-                      _input(context, draft.salaryMaxCtrl, 'e.g. 50000', accent, keyboardType: TextInputType.number),
+                      _lbl(context, context.tr('salary_max_inr_upper')),
+                      _input(context, draft.salaryMaxCtrl, context.tr('hint_50000'), accent, keyboardType: TextInputType.number),
                     ],
                   ),
                 ),
@@ -618,8 +653,8 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'EXPERIENCE'),
-                  _input(context, draft.experienceReqCtrl, 'e.g. 2+ years', accent),
+                  _lbl(context, context.tr('experience_upper')),
+                  _input(context, draft.experienceReqCtrl, context.tr('exp_req_hint'), accent),
                 ],
               ),
             ),
@@ -628,8 +663,8 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'EDUCATION'),
-                  _input(context, draft.educationReqCtrl, 'e.g. B.Tech / Any', accent),
+                  _lbl(context, context.tr('education_upper')),
+                  _input(context, draft.educationReqCtrl, context.tr('edu_req_hint'), accent),
                 ],
               ),
             ),
@@ -637,7 +672,7 @@ class CardTypeSpecificFormFields extends StatelessWidget {
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Remote Work Friendly', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+          title: Text(context.tr('remote_work_friendly'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
           value: draft.isRemote,
           activeThumbColor: accent,
           onChanged: (v) => refreshModal(() => draft.isRemote = v),
@@ -658,7 +693,7 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'EXPERTISE LEVEL *'),
+                  _lbl(context, context.tr('expertise_level_req_upper')),
                   DropdownButtonFormField<String>(
                     initialValue: _pickSafe(
                       draft.expertiseLevel,
@@ -667,11 +702,11 @@ class CardTypeSpecificFormFields extends StatelessWidget {
                     ),
                     dropdownColor: AppTheme.surface(context),
                     decoration: _dec(context, accent),
-                    items: const [
-                      DropdownMenuItem(value: 'junior', child: Text('Junior (1-2 yrs)', style: TextStyle(fontSize: 12))),
-                      DropdownMenuItem(value: 'mid', child: Text('Mid-Level (3-5 yrs)', style: TextStyle(fontSize: 12))),
-                      DropdownMenuItem(value: 'senior', child: Text('Senior (5-8 yrs)', style: TextStyle(fontSize: 12))),
-                      DropdownMenuItem(value: 'expert', child: Text('Expert (8+ yrs)', style: TextStyle(fontSize: 12))),
+                    items: [
+                      DropdownMenuItem(value: 'junior', child: Text(context.tr('junior_range'), style: const TextStyle(fontSize: 12))),
+                      DropdownMenuItem(value: 'mid', child: Text(context.tr('mid_range'), style: const TextStyle(fontSize: 12))),
+                      DropdownMenuItem(value: 'senior', child: Text(context.tr('senior_range'), style: const TextStyle(fontSize: 12))),
+                      DropdownMenuItem(value: 'expert', child: Text(context.tr('expert_range'), style: const TextStyle(fontSize: 12))),
                     ],
                     onChanged: (v) {
                       if (v != null) refreshModal(() => draft.expertiseLevel = v);
@@ -685,7 +720,7 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'RATE TYPE *'),
+                  _lbl(context, context.tr('rate_type_req_upper')),
                   DropdownButtonFormField<String>(
                     initialValue: _pickSafe(
                       draft.rateType,
@@ -694,10 +729,10 @@ class CardTypeSpecificFormFields extends StatelessWidget {
                     ),
                     dropdownColor: AppTheme.surface(context),
                     decoration: _dec(context, accent),
-                    items: const [
-                      DropdownMenuItem(value: 'hourly', child: Text('Hourly', style: TextStyle(fontSize: 12))),
-                      DropdownMenuItem(value: 'fixed', child: Text('Fixed Project', style: TextStyle(fontSize: 12))),
-                      DropdownMenuItem(value: 'negotiable', child: Text('Negotiable', style: TextStyle(fontSize: 12))),
+                    items: [
+                      DropdownMenuItem(value: 'hourly', child: Text(context.tr('hourly'), style: const TextStyle(fontSize: 12))),
+                      DropdownMenuItem(value: 'fixed', child: Text(context.tr('fixed_project'), style: const TextStyle(fontSize: 12))),
+                      DropdownMenuItem(value: 'negotiable', child: Text(context.tr('negotiable'), style: const TextStyle(fontSize: 12))),
                     ],
                     onChanged: (v) {
                       if (v != null) refreshModal(() => draft.rateType = v);
@@ -716,8 +751,8 @@ class CardTypeSpecificFormFields extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _lbl(context, 'RATE MIN (INR)'),
-                    _input(context, draft.rateMinCtrl, 'e.g. 800', accent, keyboardType: TextInputType.number),
+                    _lbl(context, context.tr('rate_min_inr_upper')),
+                    _input(context, draft.rateMinCtrl, context.tr('hint_800'), accent, keyboardType: TextInputType.number),
                   ],
                 ),
               ),
@@ -726,8 +761,8 @@ class CardTypeSpecificFormFields extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _lbl(context, 'RATE MAX (INR)'),
-                    _input(context, draft.rateMaxCtrl, 'e.g. 2000', accent, keyboardType: TextInputType.number),
+                    _lbl(context, context.tr('rate_max_inr_upper')),
+                    _input(context, draft.rateMaxCtrl, context.tr('hint_2000'), accent, keyboardType: TextInputType.number),
                   ],
                 ),
               ),
@@ -735,14 +770,14 @@ class CardTypeSpecificFormFields extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 12),
-        _lbl(context, 'AVAILABILITY'),
-        _input(context, draft.availabilityCtrl, 'e.g. Full-time Weekdays, Flexible', accent),
+        _lbl(context, context.tr('availability_upper')),
+        _input(context, draft.availabilityCtrl, context.tr('availability_hint'), accent),
         const SizedBox(height: 12),
-        _lbl(context, 'PORTFOLIO URL'),
+        _lbl(context, context.tr('portfolio_url_upper')),
         _input(context, draft.portfolioUrlCtrl, 'https://yourportfolio.dev', accent),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Remote Friendly', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+          title: Text(context.tr('remote_friendly'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
           value: draft.isRemote,
           activeThumbColor: accent,
           onChanged: (v) => refreshModal(() => draft.isRemote = v),
@@ -763,8 +798,8 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'BUSINESS TYPE'),
-                  _input(context, draft.businessTypeCtrl, 'e.g. Retail, Cafe', accent),
+                  _lbl(context, context.tr('business_type_upper')),
+                  _input(context, draft.businessTypeCtrl, context.tr('business_type_hint'), accent),
                 ],
               ),
             ),
@@ -773,8 +808,8 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'INDUSTRY'),
-                  _input(context, draft.industryCtrl, 'e.g. Food & Beverage', accent),
+                  _lbl(context, context.tr('industry_upper')),
+                  _input(context, draft.industryCtrl, context.tr('industry_hint'), accent),
                 ],
               ),
             ),
@@ -787,8 +822,8 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'WORKING DAYS'),
-                  _input(context, draft.workingDaysCtrl, 'Mon - Sat', accent),
+                  _lbl(context, context.tr('working_days_upper')),
+                  _input(context, draft.workingDaysCtrl, context.tr('working_days_default'), accent),
                 ],
               ),
             ),
@@ -797,23 +832,23 @@ class CardTypeSpecificFormFields extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl(context, 'WORKING HOURS'),
-                  _input(context, draft.workingHoursCtrl, '9:00 AM - 8:00 PM', accent),
+                  _lbl(context, context.tr('working_hours_upper')),
+                  _input(context, draft.workingHoursCtrl, context.tr('working_hours_default'), accent),
                 ],
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        _lbl(context, 'BUSINESS EMAIL'),
-        _input(context, draft.emailCtrl, 'store@yourbusiness.com', accent, keyboardType: TextInputType.emailAddress),
+        _lbl(context, context.tr('business_email_upper')),
+        _input(context, draft.emailCtrl, context.tr('business_email_hint'), accent, keyboardType: TextInputType.emailAddress),
         const SizedBox(height: 12),
-        _lbl(context, 'SOCIAL LINKS (OPTIONAL)'),
-        _input(context, draft.instagramCtrl, 'Instagram URL', accent),
+        _lbl(context, context.tr('social_links_optional_upper')),
+        _input(context, draft.instagramCtrl, context.tr('instagram_url'), accent),
         const SizedBox(height: 8),
-        _input(context, draft.facebookCtrl, 'Facebook URL', accent),
+        _input(context, draft.facebookCtrl, context.tr('facebook_url'), accent),
         const SizedBox(height: 8),
-        _input(context, draft.linkedinCtrl, 'LinkedIn URL', accent),
+        _input(context, draft.linkedinCtrl, context.tr('linkedin_url'), accent),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(10),
@@ -822,14 +857,14 @@ class CardTypeSpecificFormFields extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: const Color(0xFFFDE68A)),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.verified_outlined, size: 18, color: Color(0xFFD97706)),
-              SizedBox(width: 8),
+              const Icon(Icons.verified_outlined, size: 18, color: Color(0xFFD97706)),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Business storefronts stay active for 1 year (365 days) and reset when updated.',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
+                  context.tr('business_storefront_duration_note'),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
                 ),
               ),
             ],

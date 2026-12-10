@@ -454,6 +454,18 @@ class LiveWorkCardModel {
     };
   }
 
+  String getTrJobTypeDisplay(BuildContext context) {
+    final norm = (jobType ?? '').trim().toLowerCase().replaceAll('-', '_').replaceAll(' ', '_');
+    return switch (norm) {
+      'full_time' => context.tr('full_time'),
+      'part_time' => context.tr('part_time'),
+      'contract' => context.tr('contract_label'),
+      'freelance' => context.tr('freelance_label'),
+      'internship' => context.tr('internship_label'),
+      _ => (jobType != null && jobType!.isNotEmpty) ? jobType! : context.tr('full_time'),
+    };
+  }
+
   String get expertiseLevelDisplay {
     final norm = (expertiseLevel ?? '').trim().toLowerCase();
     return switch (norm) {
@@ -462,6 +474,17 @@ class LiveWorkCardModel {
       'senior' => 'Senior (5-8 yrs)',
       'expert' => 'Expert (8+ yrs)',
       _ => (expertiseLevel != null && expertiseLevel!.isNotEmpty) ? expertiseLevel! : 'Mid-Level',
+    };
+  }
+
+  String getTrExpertiseLevelDisplay(BuildContext context) {
+    final norm = (expertiseLevel ?? '').trim().toLowerCase();
+    return switch (norm) {
+      'junior' => context.tr('junior_range'),
+      'mid' => context.tr('mid_range'),
+      'senior' => context.tr('senior_range'),
+      'expert' => context.tr('expert_range'),
+      _ => (expertiseLevel != null && expertiseLevel!.isNotEmpty) ? expertiseLevel! : context.tr('mid_level'),
     };
   }
 
@@ -486,6 +509,24 @@ class LiveWorkCardModel {
       return '$passengerCapacity Seats';
     }
     return 'Passenger';
+  }
+
+  String getTrDisplayCapacity(BuildContext context) {
+    if (isTransportCargo) {
+      if (capacityDisplay != null && capacityDisplay!.isNotEmpty) return capacityDisplay!;
+      return (cargoSize != null && cargoSize!.isNotEmpty) ? cargoSize! : context.tr('cargo');
+    }
+    if (passengerCapacity != null && passengerCapacity! > 0) {
+      return context.trParams('seats_count', {'count': '$passengerCapacity'});
+    }
+    if (capacityDisplay != null && capacityDisplay!.isNotEmpty) {
+      final m = RegExp(r'^(\d+)\s*seats?$', caseSensitive: false).firstMatch(capacityDisplay!.trim());
+      if (m != null) {
+        return context.trParams('seats_count', {'count': m.group(1)!});
+      }
+      return capacityDisplay!;
+    }
+    return context.tr('passenger');
   }
 
   bool get isExpired {
@@ -662,14 +703,54 @@ class LiveWorkCardModel {
 
   String getTrFormattedPrice(BuildContext context) {
     final cType = resolvedCardType;
-    if (cType == CardType.job ||
-        cType == CardType.freelancer ||
-        cType == CardType.business ||
-        cType == CardType.transport) {
-      if (formattedPrice.toLowerCase() == 'negotiable') {
+    if (cType == CardType.job) {
+      final st = (salaryType ?? priceType ?? '').toLowerCase();
+      if (st == 'negotiable') return context.tr('negotiable');
+      final minVal = salaryMin ?? price;
+      final maxVal = salaryMax;
+      final mo = context.tr('per_month_short');
+      if (minVal != null && minVal > 0 && maxVal != null && maxVal > 0) {
+        return '₹${_fmtNum(minVal)} – ₹${_fmtNum(maxVal)} $mo';
+      }
+      if (minVal != null && minVal > 0) {
+        return '₹${_fmtNum(minVal)} $mo';
+      }
+      return context.tr('competitive');
+    }
+    if (cType == CardType.freelancer) {
+      final rt = (rateType ?? priceType ?? '').toLowerCase();
+      if (rt == 'negotiable') return context.tr('negotiable');
+      final minVal = rateMin ?? price;
+      final maxVal = rateMax;
+      final suffix = rt == 'hourly'
+          ? (AppLanguage.currentCode == 'en' ? '/hr' : ' ${context.tr('per_hour')}')
+          : '';
+      if (minVal != null && minVal > 0 && maxVal != null && maxVal > 0) {
+        return '₹${_fmtNum(minVal)} – ₹${_fmtNum(maxVal)}$suffix';
+      }
+      if (minVal != null && minVal > 0) {
+        return '₹${_fmtNum(minVal)}${suffix.isNotEmpty ? suffix : context.tr('fixed_suffix')}';
+      }
+      return context.tr('negotiable');
+    }
+    if (cType == CardType.business) {
+      return category?.trName(context) ?? businessType ?? industry ?? context.tr('local_store');
+    }
+    if (cType == CardType.transport) {
+      final pt = (priceType ?? '').toLowerCase();
+      if (pt == 'negotiable' || price == null || price == 0) {
         return context.tr('negotiable');
       }
-      return formattedPrice;
+      final unitLabel = switch (pt) {
+        'per_km' => context.tr('per_km'),
+        'per_hour' => context.tr('per_hour'),
+        'per_day' => context.tr('per_day'),
+        'fixed_trip' => context.tr('per_trip'),
+        _ => (priceUnit != null && priceUnit!.isNotEmpty)
+            ? '/ ${AppLanguage.translateServiceUnit(priceUnit!)}'
+            : '',
+      };
+      return '₹${_fmtNum(price!)} $unitLabel'.trim();
     }
     if (price == null || price == 0) {
       if (priceType != null && priceType!.isNotEmpty && priceType!.toLowerCase() != 'fixed') {
@@ -689,7 +770,7 @@ class LiveWorkCardModel {
     } else if (pUnit.contains('day')) {
       unitSuffix = ' ${context.tr('per_day')}';
     } else if (priceUnit != null && priceUnit!.isNotEmpty) {
-      unitSuffix = ' / $priceUnit';
+      unitSuffix = ' / ${AppLanguage.translateServiceUnit(priceUnit!)}';
     }
     return '$currency $pStr$unitSuffix';
   }
@@ -933,6 +1014,8 @@ class LiveWorkCardModel {
       if (computedReviewsCount < reviewList.length) {
         computedReviewsCount = reviewList.length;
       }
+    } else if (computedReviewsCount <= 0) {
+      computedRating = 0.0;
     }
 
     List<String> parseStringList(dynamic raw) {

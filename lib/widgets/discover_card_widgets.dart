@@ -138,9 +138,9 @@ class DiscoverLiveWorkCard extends StatelessWidget {
                           color: const Color(0xFFEF4444),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Text(
-                          'URGENT',
-                          style: TextStyle(
+                        child: Text(
+                          context.tr('urgent_upper'),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 8,
                             fontWeight: FontWeight.w800,
@@ -199,7 +199,7 @@ class DiscoverLiveWorkCard extends StatelessWidget {
                           const Icon(Icons.star_rounded, size: 12, color: Color(0xFFFFB800)),
                           const SizedBox(width: 2),
                           Text(
-                            '${item.rating}',
+                            item.rating.toStringAsFixed(1),
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 10,
@@ -216,7 +216,7 @@ class DiscoverLiveWorkCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              '• ${item.workType ?? item.category?.name ?? context.tr('driving')}',
+                              '• ${item.workType ?? item.category?.trName(context) ?? context.tr('driving')}',
                               style: TextStyle(
                                 fontSize: 9.5,
                                 color: AppTheme.textSecondary(context),
@@ -283,7 +283,7 @@ class DiscoverLiveWorkCard extends StatelessWidget {
                           ),
                           if (item.experienceYears != null && item.experienceYears! > 0) ...[
                             Text(
-                              ' • ${item.experienceYears}yr exp',
+                              ' • ${item.experienceYears} ${context.tr('yr_exp')}',
                               style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w600,
@@ -357,7 +357,7 @@ class DiscoverServiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     const accent = Color(0xFFE8441A);
     final image = item.thumbnailUrl ?? (item.images.isNotEmpty ? item.images.first : null);
-    final providerName = item.user?.name ?? 'Service Provider';
+    final providerName = item.user?.name ?? context.tr('service_provider');
 
     return Container(
       decoration: _cardBoxDecoration(context),
@@ -471,7 +471,7 @@ class DiscoverServiceCard extends StatelessWidget {
                           const SizedBox(width: 6),
                           const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF59E0B)),
                           Text(
-                            ' ${item.rating > 0 ? item.rating : "5.0"} (${item.reviewsCount})',
+                            ' ${item.rating.toStringAsFixed(1)} (${item.reviewsCount})',
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
@@ -487,7 +487,7 @@ class DiscoverServiceCard extends StatelessWidget {
                         children: [
                           if (item.category != null)
                             _MetaTagPill(
-                              label: item.category!.name,
+                              label: item.category!.trName(context),
                               bgColor: const Color(0xFFFEF0EC),
                               textColor: accent,
                             ),
@@ -607,7 +607,9 @@ class DiscoverTransportCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          item.transportTypeLabel ?? (isCargo ? 'Cargo' : 'Passenger'),
+                          (item.transportTypeLabel != null && AppLanguage.currentCode == 'en')
+                              ? item.transportTypeLabel!
+                              : (isCargo ? context.tr('cargo') : context.tr('passenger')),
                           style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -679,13 +681,13 @@ class DiscoverTransportCard extends StatelessWidget {
                             ),
                           _MetaTagPill(
                             icon: isCargo ? Icons.inventory_2_outlined : Icons.airline_seat_recline_normal_rounded,
-                            label: item.displayCapacity,
+                            label: item.getTrDisplayCapacity(context),
                             bgColor: isCargo ? const Color(0xFFFFFBEB) : const Color(0xFFE0F2FE),
                             textColor: isCargo ? const Color(0xFFB45309) : const Color(0xFF0369A1),
                           ),
                           if (item.category != null)
                             _MetaTagPill(
-                              label: item.category!.name,
+                              label: item.category!.trName(context),
                               bgColor: AppTheme.subtleBackground(context),
                               textColor: AppTheme.textSecondary(context),
                             ),
@@ -703,7 +705,7 @@ class DiscoverTransportCard extends StatelessWidget {
                           Expanded(
                             child: Text(
                               item.useLiveLocation
-                                  ? 'Live GPS • ${item.getTrLocationSummary(context, PresenceService.currentLatitude, PresenceService.currentLongitude)}'
+                                  ? '${context.tr('live_gps_prefix')} • ${item.getTrLocationSummary(context, PresenceService.currentLatitude, PresenceService.currentLongitude)}'
                                   : item.getTrLocationSummary(context, PresenceService.currentLatitude, PresenceService.currentLongitude),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -759,7 +761,7 @@ class DiscoverJobCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const accent = Color(0xFF2563EB);
-    final employerName = item.user?.name ?? 'Employer';
+    final employerName = item.user?.name ?? context.tr('employer_label');
 
     return Container(
       decoration: _cardBoxDecoration(context),
@@ -803,14 +805,14 @@ class DiscoverJobCard extends StatelessWidget {
                           Row(
                             children: [
                               _MetaTagPill(
-                                label: item.jobTypeDisplay,
+                                label: item.getTrJobTypeDisplay(context),
                                 bgColor: const Color(0xFFEFF6FF),
                                 textColor: accent,
                               ),
                               if (item.isRemote) ...[
                                 const SizedBox(width: 6),
                                 _MetaTagPill(
-                                  label: 'Remote',
+                                  label: context.tr('remote'),
                                   bgColor: const Color(0xFFECFDF5),
                                   textColor: const Color(0xFF047857),
                                 ),
@@ -872,7 +874,7 @@ class DiscoverJobCard extends StatelessWidget {
                   children: [
                     _MetaTagPill(
                       icon: Icons.people_outline_rounded,
-                      label: '${item.vacancies ?? 1} ${(item.vacancies ?? 1) > 1 ? "Openings" : "Opening"}',
+                      label: '${item.vacancies ?? 1} ${(item.vacancies ?? 1) > 1 ? context.tr('openings_plural') : context.tr('opening_singular')}',
                       bgColor: AppTheme.subtleBackground(context),
                       textColor: AppTheme.textPrimary(context),
                     ),
@@ -951,7 +953,7 @@ class DiscoverFreelancerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const accent = Color(0xFF7C3AED);
-    final name = item.user?.name ?? 'Freelancer';
+    final name = item.user?.name ?? context.tr('freelancer');
     final skills = item.skills.isNotEmpty ? item.skills : item.tags;
 
     return Container(
@@ -1008,7 +1010,7 @@ class DiscoverFreelancerCard extends StatelessWidget {
                                   children: [
                                     const Icon(Icons.star_rounded, size: 11, color: Color(0xFFF59E0B)),
                                     Text(
-                                      ' ${item.rating > 0 ? item.rating : "5.0"} (${item.reviewsCount})',
+                                      ' ${item.rating.toStringAsFixed(1)} (${item.reviewsCount})',
                                       style: TextStyle(fontSize: 9.5, color: AppTheme.textSecondary(context)),
                                     ),
                                   ],
@@ -1060,14 +1062,14 @@ class DiscoverFreelancerCard extends StatelessWidget {
                         runSpacing: 4,
                         children: [
                           _MetaTagPill(
-                            label: item.expertiseLevelDisplay,
+                            label: item.getTrExpertiseLevelDisplay(context),
                             bgColor: const Color(0xFFF5F3FF),
                             textColor: accent,
                             fontSize: 9,
                           ),
                           if (item.isRemote)
                             _MetaTagPill(
-                              label: 'Remote',
+                              label: context.tr('remote'),
                               bgColor: const Color(0xFFEFF6FF),
                               textColor: const Color(0xFF2563EB),
                               fontSize: 9,
@@ -1176,14 +1178,14 @@ class DiscoverBusinessCard extends StatelessWidget {
                       color: accent,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.verified_rounded, size: 11, color: Colors.white),
-                        SizedBox(width: 4),
+                        const Icon(Icons.verified_rounded, size: 11, color: Colors.white),
+                        const SizedBox(width: 4),
                         Text(
-                          'Verified Store',
-                          style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
+                          context.tr('verified_store'),
+                          style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -1225,7 +1227,7 @@ class DiscoverBusinessCard extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             [
-                              if (item.category != null) item.category!.name,
+                              if (item.category != null) item.category!.trName(context),
                               if (item.businessType != null && item.businessType!.isNotEmpty) item.businessType!,
                               if (item.industry != null && item.industry!.isNotEmpty) item.industry!,
                             ].join(' • '),
@@ -1248,7 +1250,7 @@ class DiscoverBusinessCard extends StatelessWidget {
                         children: [
                           const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF59E0B)),
                           Text(
-                            ' ${item.rating > 0 ? item.rating : "5.0"}',
+                            ' ${item.rating.toStringAsFixed(1)}',
                             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
                           ),
                         ],
@@ -1302,8 +1304,8 @@ class DiscoverBusinessCard extends StatelessWidget {
                           ),
                           child: Text(
                             item.latestPost!.badgeText?.isNotEmpty == true
-                                ? item.latestPost!.badgeText!
-                                : item.latestPost!.postType.toUpperCase(),
+                                ? AppLanguage.translateBadgeText(item.latestPost!.badgeText)
+                                : AppLanguage.translateBadgeText(item.latestPost!.postType),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 9,
@@ -1324,9 +1326,9 @@ class DiscoverBusinessCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const Text(
-                          'Offers ->',
-                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: accent),
+                        Text(
+                          context.tr('offers_arrow'),
+                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: accent),
                         ),
                       ],
                     ),
@@ -1346,15 +1348,15 @@ class DiscoverBusinessCard extends StatelessWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            '${item.itemsCount} Items listed${item.featuredItem != null ? " • ${item.featuredItem!.name}" : ""}',
+                            '${context.trParams('items_listed_count', {'count': '${item.itemsCount}'})}${item.featuredItem != null ? " • ${item.featuredItem!.name}" : ""}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
                           ),
                         ),
-                        const Text(
-                          'Menu ->',
-                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: accent),
+                        Text(
+                          context.tr('menu_arrow'),
+                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: accent),
                         ),
                       ],
                     ),
@@ -1376,7 +1378,7 @@ class DiscoverBusinessCard extends StatelessWidget {
             updatedText: item.getTrFormattedTimeAgo(context),
             viewsCount: item.viewsCount,
             accent: accent,
-            detailsLabel: 'View Store',
+            detailsLabel: context.tr('view_store'),
             allowMessages: item.user?.allowMessages ?? true,
             onChatTap: onChatTap,
           ),
@@ -1612,7 +1614,7 @@ class _CardActionFooter extends StatelessWidget {
   final String updatedText;
   final int viewsCount;
   final Color accent;
-  final String detailsLabel;
+  final String? detailsLabel;
   final bool allowMessages;
   final VoidCallback? onChatTap;
 
@@ -1620,7 +1622,7 @@ class _CardActionFooter extends StatelessWidget {
     required this.updatedText,
     required this.viewsCount,
     required this.accent,
-    this.detailsLabel = 'Details',
+    this.detailsLabel,
     this.allowMessages = true,
     this.onChatTap,
   });
@@ -1636,7 +1638,7 @@ class _CardActionFooter extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              '$updatedText • $viewsCount views',
+              '$updatedText • ${context.trParams('views_count', {'count': '$viewsCount'})}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 10.5, color: AppTheme.textSecondary(context)),
@@ -1649,7 +1651,7 @@ class _CardActionFooter extends StatelessWidget {
               border: Border.all(color: AppTheme.border(context)),
             ),
             child: Text(
-              detailsLabel,
+              detailsLabel ?? context.tr('details'),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,

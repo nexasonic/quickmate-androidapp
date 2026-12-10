@@ -239,36 +239,50 @@ class _CoinsScreenState extends State<CoinsScreen> {
                 sheetCtx,
                 Icons.flash_on_rounded,
                 const Color(0xFF2563EB),
-                'Live Work Card',
-                '+${rules.liveWorkRewardCoins} coin per ${rules.liveWorkCooldownHours} hours on create/update/repost',
+                sheetCtx.tr('rule_live_work_card'),
+                sheetCtx.trParams('rule_live_work_desc', {
+                  'coins': '${rules.liveWorkRewardCoins}',
+                  'hours': '${rules.liveWorkCooldownHours}',
+                }),
               ),
               _buildRuleRow(
                 sheetCtx,
                 Icons.build_circle_outlined,
                 const Color(0xFF0D9488),
-                'Service / Job / Freelancer / Transport',
-                '+${rules.otherCardRewardCoins} coins per ${rules.otherCardCooldownDays} days on create/update/repost',
+                sheetCtx.tr('rule_role_cards_title'),
+                sheetCtx.trParams('rule_role_cards_desc', {
+                  'coins': '${rules.otherCardRewardCoins}',
+                  'days': '${rules.otherCardCooldownDays}',
+                }),
               ),
               _buildRuleRow(
                 sheetCtx,
                 Icons.storefront_rounded,
                 const Color(0xFFD97706),
-                'Business Card',
-                '+${rules.businessCardRewardCoins} coins per ${rules.businessCardCooldownDays} days on create/update/repost',
+                sheetCtx.tr('business_card_title'),
+                sheetCtx.trParams('rule_role_cards_desc', {
+                  'coins': '${rules.businessCardRewardCoins}',
+                  'days': '${rules.businessCardCooldownDays}',
+                }),
               ),
               _buildRuleRow(
                 sheetCtx,
                 Icons.verified_user_rounded,
                 const Color(0xFF7C3AED),
-                'KYC Profile Verification',
-                '+${rules.verificationRewardCoins} coins one-time bonus upon KYC approval',
+                sheetCtx.tr('rule_kyc_title'),
+                sheetCtx.trParams('rule_kyc_desc', {
+                  'coins': '${rules.verificationRewardCoins}',
+                }),
               ),
               _buildRuleRow(
                 sheetCtx,
                 Icons.group_add_rounded,
                 const Color(0xFF16A34A),
-                'Refer & Earn',
-                '+${rules.referralFirstCardRewardCoins} coins on friend 1st card + ${rules.referralVerifiedRewardCoins} coins on friend KYC',
+                sheetCtx.tr('refer_and_earn'),
+                sheetCtx.trParams('rule_refer_desc', {
+                  'firstCoins': '${rules.referralFirstCardRewardCoins}',
+                  'kycCoins': '${rules.referralVerifiedRewardCoins}',
+                }),
               ),
             ],
           ),
@@ -332,7 +346,9 @@ class _CoinsScreenState extends State<CoinsScreen> {
     if (balance < card.coinsRequired) {
       AppDialogs.showToastModal(
         context,
-        message: 'Insufficient Nexa Coins. You need ${card.coinsRequired} coins.',
+        message: context.trParams('insufficient_coins_need', {
+          'coins': '${card.coinsRequired}',
+        }),
         icon: Icons.warning_amber_rounded,
         iconColor: Colors.orange,
       );
@@ -359,7 +375,10 @@ class _CoinsScreenState extends State<CoinsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Redeem "${card.title}" for ${card.coinsRequired} Nexa Coins?',
+              dlgCtx.trParams('confirm_redeem_card', {
+                'title': card.title,
+                'coins': '${card.coinsRequired}',
+              }),
               style: TextStyle(color: AppTheme.textPrimary(dlgCtx), fontSize: 14),
             ),
             const SizedBox(height: 10),
@@ -422,7 +441,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
       AppDialogs.showToastModal(
         context,
         message: unlockedCode.isNotEmpty
-            ? 'Redeemed! Coupon code: $unlockedCode'
+            ? context.trParams('redeemed_coupon_code', {'code': unlockedCode})
             : res.message,
       );
     } else {
@@ -872,7 +891,9 @@ class _CoinsScreenState extends State<CoinsScreen> {
                             const Icon(Icons.monetization_on_rounded, color: Color(0xFFFCD34D), size: 14),
                             const SizedBox(width: 4),
                             Text(
-                              '${card.coinsRequired} Coins',
+                              context.trParams('coins_count', {
+                                'coins': '${card.coinsRequired}',
+                              }),
                               style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                             ),
                           ],
@@ -889,7 +910,9 @@ class _CoinsScreenState extends State<CoinsScreen> {
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          '${card.availableCouponsCount} left',
+                          context.trParams('left_count', {
+                            'count': '${card.availableCouponsCount}',
+                          }),
                           style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                         ),
                       ),
@@ -961,7 +984,9 @@ class _CoinsScreenState extends State<CoinsScreen> {
                           child: Text(
                             canAfford
                                 ? '${context.tr('redeem')} • ${card.coinsRequired}'
-                                : 'Need ${card.coinsRequired - balance} more',
+                                : context.trParams('need_more_coins', {
+                                    'count': '${card.coinsRequired - balance}',
+                                  }),
                             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -1040,7 +1065,10 @@ class _CoinsScreenState extends State<CoinsScreen> {
                           ),
                         ),
                         Text(
-                          '${item.redeemedAtHuman} • ${item.coinsSpent} Coins',
+                          context.trParams('redeemed_item_meta', {
+                            'time': item.trRedeemedAtHuman,
+                            'coins': '${item.coinsSpent}',
+                          }),
                           style: TextStyle(
                             fontSize: 11.5,
                             color: AppTheme.textSecondary(context),
@@ -1170,7 +1198,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
                   ),
                 ),
                 title: Text(
-                  tx.actionLabel,
+                  tx.trActionLabel,
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
@@ -1178,7 +1206,11 @@ class _CoinsScreenState extends State<CoinsScreen> {
                   ),
                 ),
                 subtitle: Text(
-                  '${tx.description}\n${tx.createdAtHuman} • Bal: ${tx.balanceAfter}',
+                  context.trParams('tx_meta_balance', {
+                    'desc': tx.description,
+                    'time': tx.trCreatedAtHuman,
+                    'balance': '${tx.balanceAfter}',
+                  }),
                   style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary(context)),
                 ),
                 isThreeLine: true,

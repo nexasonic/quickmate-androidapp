@@ -79,7 +79,7 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
       AppDialogs.showSubscriptionRequiredModal(
         context,
         isNoSubscription: true,
-        message: 'Please subscribe to a plan to manage business items and posts.',
+        message: context.tr('sub_required_manage_business'),
         onReturnedFromSubscriptions: _loadData,
       );
       return false;
@@ -90,10 +90,15 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
         AppDialogs.showSubscriptionRequiredModal(
           context,
           isNoSubscription: false,
-          planTitle: active.title,
+          planTitle: active.trTitle,
           used: usage.used,
           limit: usage.limit,
-          message: 'You have reached your ${active.title} limit of ${usage.limit} ${usage.label} (${usage.used}/${usage.limit} used). Upgrade your plan to add more.',
+          message: context.trParams('business_limit_reached_msg', {
+            'plan': active.trTitle,
+            'limit': '${usage.limit}',
+            'label': usage.trLabel,
+            'used': '${usage.used}',
+          }),
           onReturnedFromSubscriptions: _loadData,
         );
         return false;
@@ -102,10 +107,15 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
         AppDialogs.showSubscriptionRequiredModal(
           context,
           isNoSubscription: false,
-          planTitle: active.title,
+          planTitle: active.trTitle,
           used: usage.used,
           limit: usage.limit,
-          message: 'You currently have ${usage.used} ${usage.label}, exceeding your ${active.title} limit of ${usage.limit}. Delete extra items or upgrade to update.',
+          message: context.trParams('business_limit_exceeded_msg', {
+            'plan': active.trTitle,
+            'limit': '${usage.limit}',
+            'label': usage.trLabel,
+            'used': '${usage.used}',
+          }),
           onReturnedFromSubscriptions: _loadData,
         );
         return false;
@@ -165,7 +175,7 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  existing != null ? 'Edit Catalog Item' : 'Add Catalog / Menu Item',
+                  existing != null ? modalCtx.tr('edit_catalog_item') : modalCtx.tr('add_catalog_item'),
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -175,10 +185,10 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                 const SizedBox(height: 16),
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Item Name *',
-                    hintText: 'e.g. Chicken Biryani, Oil Change, RAM 16GB',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: modalCtx.tr('item_name_req'),
+                    hintText: modalCtx.tr('item_name_hint'),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -187,10 +197,10 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                     Expanded(
                       child: TextField(
                         controller: catCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Category',
-                          hintText: 'e.g. Main Course',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: modalCtx.tr('category'),
+                          hintText: modalCtx.tr('item_category_hint'),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                     ),
@@ -199,10 +209,10 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                       child: TextField(
                         controller: priceCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Price (INR)',
-                          hintText: 'e.g. 250',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: modalCtx.tr('price_inr_label'),
+                          hintText: modalCtx.tr('hint_250'),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                     ),
@@ -212,16 +222,16 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                 TextField(
                   controller: descCtrl,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Description',
-                    hintText: 'Specs, ingredients, or warranty details...',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: modalCtx.tr('description'),
+                    hintText: modalCtx.tr('item_desc_hint'),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 10),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('In Stock / Available'),
+                  title: Text(modalCtx.tr('in_stock_available')),
                   value: isAvailable,
                   activeThumbColor: CardType.business.accentColor,
                   onChanged: (v) => setModalState(() => isAvailable = v),
@@ -244,13 +254,13 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                         }
                       },
                       icon: const Icon(Icons.photo_outlined, size: 18),
-                      label: Text(pickedImage != null ? 'Image Selected' : 'Upload Photo'),
+                      label: Text(pickedImage != null ? modalCtx.tr('image_selected') : modalCtx.tr('upload_photo')),
                     ),
                     if (existing?.imageUrl != null && !removeImage && pickedImage == null) ...[
                       const SizedBox(width: 8),
                       TextButton(
                         onPressed: () => setModalState(() => removeImage = true),
-                        child: const Text('Remove Photo', style: TextStyle(color: Colors.red)),
+                        child: Text(modalCtx.tr('remove_photo'), style: const TextStyle(color: Colors.red)),
                       ),
                     ],
                   ],
@@ -270,7 +280,7 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                         : () async {
                             final name = nameCtrl.text.trim();
                             if (name.isEmpty) {
-                              AppDialogs.showToastModal(context, message: 'Enter item name.');
+                              AppDialogs.showToastModal(modalCtx, message: modalCtx.tr('enter_item_name'));
                               return;
                             }
                             setModalState(() => isSaving = true);
@@ -293,11 +303,11 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                             } else if (mounted) {
                               AppDialogs.showToastModal(
                                 context,
-                                message: res.message.isNotEmpty ? res.message : 'Failed to save item.',
+                                message: res.message.isNotEmpty ? res.message : context.tr('failed_save_item'),
                               );
                             }
                           },
-                    child: Text(existing != null ? 'Save Item' : 'Add Item'),
+                    child: Text(existing != null ? modalCtx.tr('save_item') : modalCtx.tr('add_item')),
                   ),
                 ),
               ],
@@ -340,7 +350,7 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  existing != null ? 'Edit Offer / Post' : 'Create Offer or Update',
+                  existing != null ? modalCtx.tr('edit_offer_post') : modalCtx.tr('create_offer_update'),
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -350,10 +360,10 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                 const SizedBox(height: 16),
                 TextField(
                   controller: titleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Offer / Post Title *',
-                    hintText: 'e.g. 20% OFF Weekend Special',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: modalCtx.tr('offer_post_title_req'),
+                    hintText: modalCtx.tr('offer_title_hint'),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -362,15 +372,15 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                     Expanded(
                       child: DropdownButtonFormField<String>(
                         initialValue: postType,
-                        decoration: const InputDecoration(
-                          labelText: 'Type',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: modalCtx.tr('type_label'),
+                          border: const OutlineInputBorder(),
                         ),
-                        items: const [
-                          DropdownMenuItem(value: 'offer', child: Text('Special Offer')),
-                          DropdownMenuItem(value: 'deal', child: Text('Hot Deal')),
-                          DropdownMenuItem(value: 'update', child: Text('Store Update')),
-                          DropdownMenuItem(value: 'announcement', child: Text('Announcement')),
+                        items: [
+                          DropdownMenuItem(value: 'offer', child: Text(modalCtx.tr('post_type_offer'))),
+                          DropdownMenuItem(value: 'deal', child: Text(modalCtx.tr('post_type_deal'))),
+                          DropdownMenuItem(value: 'update', child: Text(modalCtx.tr('post_type_update'))),
+                          DropdownMenuItem(value: 'announcement', child: Text(modalCtx.tr('announcement'))),
                         ],
                         onChanged: (v) {
                           if (v != null) setModalState(() => postType = v);
@@ -381,10 +391,10 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                     Expanded(
                       child: TextField(
                         controller: badgeCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Badge Text',
-                          hintText: 'e.g. 50% OFF',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: modalCtx.tr('badge_text_label'),
+                          hintText: modalCtx.tr('badge_text_hint'),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                     ),
@@ -394,16 +404,16 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                 TextField(
                   controller: descCtrl,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Description *',
-                    hintText: 'Explain validity, terms, or what is new...',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: modalCtx.tr('description_req'),
+                    hintText: modalCtx.tr('offer_desc_hint'),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 10),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Active / Visible'),
+                  title: Text(modalCtx.tr('active_visible')),
                   value: isActive,
                   activeThumbColor: CardType.business.accentColor,
                   onChanged: (v) => setModalState(() => isActive = v),
@@ -424,7 +434,7 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                     }
                   },
                   icon: const Icon(Icons.photo_outlined, size: 18),
-                  label: Text(pickedImage != null ? 'Banner Selected' : 'Upload Banner Photo'),
+                  label: Text(pickedImage != null ? modalCtx.tr('banner_selected') : modalCtx.tr('upload_banner_photo')),
                 ),
                 const SizedBox(height: 16),
                 SizedBox(
@@ -442,7 +452,7 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                             final title = titleCtrl.text.trim();
                             final desc = descCtrl.text.trim();
                             if (title.isEmpty || desc.isEmpty) {
-                              AppDialogs.showToastModal(context, message: 'Title and description are required.');
+                              AppDialogs.showToastModal(modalCtx, message: modalCtx.tr('title_desc_required'));
                               return;
                             }
                             setModalState(() => isSaving = true);
@@ -465,11 +475,11 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                             } else if (mounted) {
                               AppDialogs.showToastModal(
                                 context,
-                                message: res.message.isNotEmpty ? res.message : 'Failed to publish post.',
+                                message: res.message.isNotEmpty ? res.message : context.tr('failed_publish_post'),
                               );
                             }
                           },
-                    child: Text(existing != null ? 'Save Post' : 'Publish Offer / Post'),
+                    child: Text(existing != null ? modalCtx.tr('save_post') : modalCtx.tr('publish_offer_post')),
                   ),
                 ),
               ],
@@ -493,7 +503,7 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
           children: [
             Text(widget.businessCard.businessName ?? widget.businessCard.title,
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const Text('Manage Products, Menu & Offers', style: TextStyle(fontSize: 11, color: Colors.white70)),
+            Text(context.tr('manage_products_menu_offers'), style: const TextStyle(fontSize: 11, color: Colors.white70)),
           ],
         ),
         bottom: TabBar(
@@ -502,8 +512,8 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
           tabs: [
-            Tab(text: 'Items & Menu (${_items.length})'),
-            Tab(text: 'Offers & Posts (${_posts.length})'),
+            Tab(text: '${context.tr('items_and_menu')} (${_items.length})'),
+            Tab(text: '${context.tr('offers_and_posts')} (${_posts.length})'),
           ],
         ),
       ),
@@ -520,7 +530,7 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
         icon: const Icon(Icons.add_rounded),
         label: AnimatedBuilder(
           animation: _tabController,
-          builder: (_, _) => Text(_tabController.index == 0 ? 'Add Item' : 'Add Offer'),
+          builder: (_, _) => Text(_tabController.index == 0 ? context.tr('add_item') : context.tr('add_offer')),
         ),
       ),
       body: _isLoading
@@ -569,8 +579,14 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
             Expanded(
               child: Text(
                 !hasSub
-                    ? 'No Active Plan • Tap to Subscribe'
-                    : '${active.title} • Items: ${itemsU?.used ?? _items.length}/${itemsU?.isUnlimited == true ? '∞' : (itemsU?.limit ?? 0)} · Posts: ${postsU?.used ?? _posts.length}/${postsU?.isUnlimited == true ? '∞' : (postsU?.limit ?? 0)}',
+                    ? context.tr('no_active_plan_banner')
+                    : context.trParams('business_usage_banner', {
+                        'plan': active.trTitle,
+                        'itemsUsed': '${itemsU?.used ?? _items.length}',
+                        'itemsLimit': itemsU?.isUnlimited == true ? '∞' : '${itemsU?.limit ?? 0}',
+                        'postsUsed': '${postsU?.used ?? _posts.length}',
+                        'postsLimit': postsU?.isUnlimited == true ? '∞' : '${postsU?.limit ?? 0}',
+                      }),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -582,7 +598,7 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
             ),
             const SizedBox(width: 8),
             Text(
-              !hasSub ? 'Subscribe →' : 'Upgrade',
+              !hasSub ? context.tr('subscribe_arrow') : context.tr('upgrade'),
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
@@ -601,7 +617,7 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            'No menu or catalog items yet.\nTap "Add Item" below to list your first product or dish.',
+            context.tr('no_menu_items_yet'),
             textAlign: TextAlign.center,
             style: TextStyle(color: AppTheme.textSecondary(context)),
           ),
@@ -636,7 +652,7 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                 [
                   if (item.formattedPrice != null) item.formattedPrice!,
                   if (item.category != null && item.category!.isNotEmpty) item.category!,
-                  item.isAvailable ? context.tr('available') : 'Out of stock',
+                  item.isAvailable ? context.tr('available') : context.tr('out_of_stock'),
                 ].join(' • '),
               ),
               trailing: Row(
@@ -668,7 +684,7 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            'No offers or updates posted yet.\nTap "Add Offer" below to attract nearby customers.',
+            context.tr('no_offers_posts_yet'),
             textAlign: TextAlign.center,
             style: TextStyle(color: AppTheme.textSecondary(context)),
           ),
@@ -702,7 +718,7 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                       child: const Icon(Icons.local_offer_outlined, color: Color(0xFFF97316)),
                     ),
               title: Text(post.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text('${post.badgeText ?? post.postType.toUpperCase()} • ${post.description ?? ""}'),
+              subtitle: Text('${post.badgeText ?? AppLanguage.translateBadgeText(post.postType)} • ${post.description ?? ""}'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

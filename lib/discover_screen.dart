@@ -443,36 +443,36 @@ class DiscoverScreenState extends State<DiscoverScreen> {
   String _typeSubtitle(CardType type) {
     return switch (type) {
       CardType.liveWork => context.tr('find_active_live_works'),
-      CardType.service => 'Browse reliable local home & pro services',
-      CardType.transport => 'Passenger taxis, autos, tempos & cargo vehicles',
-      CardType.job => 'Full-time, part-time, contract & remote jobs',
-      CardType.freelancer => 'Verified skilled talent available for hire',
-      CardType.business => 'Local shops, menus, offers & storefronts',
+      CardType.service => context.tr('subtitle_service'),
+      CardType.transport => context.tr('subtitle_transport'),
+      CardType.job => context.tr('subtitle_job'),
+      CardType.freelancer => context.tr('subtitle_freelancer'),
+      CardType.business => context.tr('subtitle_business'),
     };
   }
 
   String _typeSectionTitle(CardType type, CategoryModel? selectedCat) {
     if (selectedCat != null) {
-      return '${selectedCat.name} ${type.trPluralLabel(context)}';
+      return '${selectedCat.trName(context)} ${type.trPluralLabel(context)}';
     }
     return switch (type) {
       CardType.liveWork => context.tr('recommended_live_works'),
-      CardType.service => 'Services Near You',
-      CardType.transport => 'Available Transport',
-      CardType.job => 'Open Job Listings',
-      CardType.freelancer => 'Featured Freelancers',
-      CardType.business => 'Local Businesses & Stores',
+      CardType.service => context.tr('section_services_near_you'),
+      CardType.transport => context.tr('section_available_transport'),
+      CardType.job => context.tr('section_open_job_listings'),
+      CardType.freelancer => context.tr('section_featured_freelancers'),
+      CardType.business => context.tr('section_local_businesses'),
     };
   }
 
   String _searchHintForType(CardType type) {
     return switch (type) {
       CardType.liveWork => context.tr('search_cards_placeholder'),
-      CardType.service => 'Search plumbing, AC repair, cleaning...',
-      CardType.transport => 'Search taxi, auto, pickup truck, make...',
-      CardType.job => 'Search jobs, skills, location...',
-      CardType.freelancer => 'Search designers, developers, skills...',
-      CardType.business => 'Search shops, cafes, products...',
+      CardType.service => context.tr('search_hint_service'),
+      CardType.transport => context.tr('search_hint_transport'),
+      CardType.job => context.tr('search_hint_job'),
+      CardType.freelancer => context.tr('search_hint_freelancer'),
+      CardType.business => context.tr('search_hint_business'),
     };
   }
 
@@ -987,7 +987,7 @@ class DiscoverScreenState extends State<DiscoverScreen> {
                       border: Border.all(color: isSelected ? accent : AppTheme.border(context)),
                     ),
                     child: Text(
-                      cat.name,
+                      cat.trName(context),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
@@ -1021,10 +1021,10 @@ class DiscoverScreenState extends State<DiscoverScreen> {
           ),
           if (type == CardType.transport) ...[
             const SizedBox(width: 8),
-            for (final opt in const [
-              ('all', 'All Vehicles'),
-              ('passenger', 'Passenger'),
-              ('cargo', 'Cargo'),
+            for (final opt in [
+              ('all', context.tr('all_vehicles')),
+              ('passenger', context.tr('passenger')),
+              ('cargo', context.tr('cargo')),
             ]) ...[
               _buildQuickChoiceChip(
                 label: opt.$2,
@@ -1043,7 +1043,7 @@ class DiscoverScreenState extends State<DiscoverScreen> {
             if (state.transportType == 'passenger')
               for (final seats in const [4, 7]) ...[
                 _buildQuickChoiceChip(
-                  label: '$seats+ Seats',
+                  label: context.trParams('seats_plus', {'count': '$seats'}),
                   selected: state.minSeats == seats,
                   accent: accent,
                   onTap: () {
@@ -1057,7 +1057,7 @@ class DiscoverScreenState extends State<DiscoverScreen> {
           if (type == CardType.job) ...[
             const SizedBox(width: 8),
             _buildQuickChoiceChip(
-              label: 'Remote Only',
+              label: context.tr('remote_only'),
               selected: state.remoteOnly,
               accent: accent,
               onTap: () {
@@ -1066,10 +1066,10 @@ class DiscoverScreenState extends State<DiscoverScreen> {
               },
             ),
             const SizedBox(width: 6),
-            for (final jt in const [
-              ('full_time', 'Full-Time'),
-              ('part_time', 'Part-Time'),
-              ('contract', 'Contract'),
+            for (final jt in [
+              ('full_time', context.tr('full_time')),
+              ('part_time', context.tr('part_time')),
+              ('contract', context.tr('contract_label')),
             ]) ...[
               _buildQuickChoiceChip(
                 label: jt.$2,
@@ -1086,7 +1086,7 @@ class DiscoverScreenState extends State<DiscoverScreen> {
           if (type == CardType.freelancer) ...[
             const SizedBox(width: 8),
             _buildQuickChoiceChip(
-              label: 'Remote Friendly',
+              label: context.tr('remote_friendly'),
               selected: state.remoteOnly,
               accent: accent,
               onTap: () {
@@ -1095,11 +1095,11 @@ class DiscoverScreenState extends State<DiscoverScreen> {
               },
             ),
             const SizedBox(width: 6),
-            for (final exp in const [
-              ('junior', 'Junior'),
-              ('mid', 'Mid'),
-              ('senior', 'Senior'),
-              ('expert', 'Expert'),
+            for (final exp in [
+              ('junior', context.tr('junior')),
+              ('mid', context.tr('mid_level_short')),
+              ('senior', context.tr('senior')),
+              ('expert', context.tr('expert')),
             ]) ...[
               _buildQuickChoiceChip(
                 label: exp.$2,
@@ -1116,7 +1116,7 @@ class DiscoverScreenState extends State<DiscoverScreen> {
           if (type == CardType.business) ...[
             const SizedBox(width: 8),
             _buildQuickChoiceChip(
-              label: 'Verified Stores',
+              label: context.tr('verified_stores'),
               selected: state.verifiedOnly,
               accent: accent,
               onTap: () {

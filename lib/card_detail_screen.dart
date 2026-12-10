@@ -86,7 +86,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     final typeSlug = _effectiveType.apiSlug;
     if (!_hasRecordedView && _card.id > 0) {
       _hasRecordedView = true;
-      LiveWorkService.recordCardView(_effectiveType.typeId, _card.id);
+      await LiveWorkService.recordCardView(_effectiveType.typeId, _card.id);
     }
 
     final result = await LiveWorkService.fetchCardDetailWithStatus(_card.id, cardType: typeSlug);
@@ -300,33 +300,33 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
   String _detailSubtitle(BuildContext context, CardType type) {
     return switch (type) {
       CardType.liveWork => context.tr('live_work_card_details'),
-      CardType.service => 'Service Card Details',
-      CardType.transport => 'Transport Vehicle Details',
-      CardType.job => 'Job Opening Details',
-      CardType.freelancer => 'Freelancer Profile Card',
-      CardType.business => 'Business Storefront',
+      CardType.service => context.tr('service_card_details'),
+      CardType.transport => context.tr('transport_vehicle_details'),
+      CardType.job => context.tr('job_opening_details'),
+      CardType.freelancer => context.tr('freelancer_profile_card'),
+      CardType.business => context.tr('business_storefront'),
     };
   }
 
   String _aboutTitle(BuildContext context, CardType type) {
     return switch (type) {
       CardType.liveWork => context.tr('about_this_work'),
-      CardType.service => 'About This Service',
-      CardType.transport => 'About This Vehicle',
-      CardType.job => 'Job Description',
-      CardType.freelancer => 'About Freelancer',
-      CardType.business => 'About Business',
+      CardType.service => context.tr('about_this_service'),
+      CardType.transport => context.tr('about_this_vehicle'),
+      CardType.job => context.tr('job_description'),
+      CardType.freelancer => context.tr('about_freelancer'),
+      CardType.business => context.tr('about_business'),
     };
   }
 
   String _galleryTitle(BuildContext context, CardType type) {
     return switch (type) {
       CardType.liveWork => context.tr('work_gallery'),
-      CardType.service => 'Service Gallery',
-      CardType.transport => 'Vehicle Photos',
-      CardType.job => 'Company Photos',
-      CardType.freelancer => 'Work Gallery',
-      CardType.business => 'Store & Product Photos',
+      CardType.service => context.tr('service_gallery'),
+      CardType.transport => context.tr('vehicle_photos'),
+      CardType.job => context.tr('company_photos'),
+      CardType.freelancer => context.tr('work_gallery'),
+      CardType.business => context.tr('store_product_photos'),
     };
   }
 
@@ -334,10 +334,10 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
     return switch (type) {
       CardType.liveWork => context.tr('service_provider'),
       CardType.service => context.tr('service_provider'),
-      CardType.transport => 'Vehicle Owner',
-      CardType.job => 'Hiring Employer',
-      CardType.freelancer => 'Freelancer',
-      CardType.business => 'Business Owner',
+      CardType.transport => context.tr('vehicle_owner'),
+      CardType.job => context.tr('hiring_employer'),
+      CardType.freelancer => context.tr('freelancer'),
+      CardType.business => context.tr('business_owner'),
     };
   }
 
@@ -635,7 +635,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                 const Icon(Icons.star_rounded, size: 18, color: Color(0xFFFFB800)),
                 const SizedBox(width: 4),
                 Text(
-                  '${_card.rating.toStringAsFixed(1)} (${_card.reviewsCount} ${context.tr('reviews')})',
+                  '${(_card.reviewsCount > 0 ? _card.rating : 0.0).toStringAsFixed(1)} (${_card.reviewsCount} ${_card.reviewsCount == 1 ? context.tr('review_singular') : context.tr('reviews')})',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppTheme.textPrimary(context)),
                 ),
                 SizedBox(height: 12, child: VerticalDivider(width: 16, color: AppTheme.divider(context))),
@@ -767,10 +767,10 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
 
   Widget _buildBusinessStorefrontTabs(Color accentColor) {
     final tabs = [
-      ('Overview', Icons.storefront_rounded, null),
-      ('Menu & Items', Icons.restaurant_menu_rounded, _card.businessItems.length),
-      ('Offers', Icons.local_offer_outlined, _card.businessPosts.length),
-      ('Reviews', Icons.star_outline_rounded, _card.reviewsCount),
+      (context.tr('overview'), Icons.storefront_rounded, null),
+      (context.tr('menu_and_items'), Icons.restaurant_menu_rounded, _card.businessItems.length),
+      (context.tr('offers'), Icons.local_offer_outlined, _card.businessPosts.length),
+      (context.tr('reviews'), Icons.star_outline_rounded, _card.reviewsCount),
     ];
 
     return SizedBox(
@@ -991,28 +991,28 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
   Widget _buildPriceAndTypeBox(CardType effectiveType, Color accentColor) {
     final String rateTitle = switch (effectiveType) {
       CardType.liveWork => context.tr('price_rate'),
-      CardType.service => 'SERVICE PRICE',
-      CardType.transport => 'TRANSPORT RATE',
-      CardType.job => 'OFFERED SALARY',
-      CardType.freelancer => 'RATE / PRICING',
-      CardType.business => 'STORE CATEGORY',
+      CardType.service => context.tr('service_price_upper'),
+      CardType.transport => context.tr('transport_rate_upper'),
+      CardType.job => context.tr('offered_salary_upper'),
+      CardType.freelancer => context.tr('rate_pricing_upper'),
+      CardType.business => context.tr('store_category_upper'),
     };
     final String secondTitle = switch (effectiveType) {
       CardType.liveWork => context.tr('service_type'),
-      CardType.service => 'CATEGORY',
-      CardType.transport => 'VEHICLE',
-      CardType.job => 'JOB TYPE',
-      CardType.freelancer => 'EXPERTISE',
-      CardType.business => 'STORE TYPE',
+      CardType.service => context.tr('category_upper'),
+      CardType.transport => context.tr('vehicle_upper'),
+      CardType.job => context.tr('job_type_upper'),
+      CardType.freelancer => context.tr('expertise_upper'),
+      CardType.business => context.tr('store_type_upper'),
     };
     final String secondValue = switch (effectiveType) {
       CardType.transport => _card.displayVehicleLabel.isNotEmpty
           ? _card.displayVehicleLabel
-          : (_card.category?.name ?? 'Transport'),
-      CardType.job => _card.jobTypeDisplay,
-      CardType.freelancer => _card.expertiseLevelDisplay,
-      CardType.business => _card.businessType ?? _card.category?.name ?? 'Local Store',
-      _ => _card.category?.name ?? effectiveType.trLabel(context),
+          : (_card.category?.trName(context) ?? context.tr('transport')),
+      CardType.job => _card.getTrJobTypeDisplay(context),
+      CardType.freelancer => _card.getTrExpertiseLevelDisplay(context),
+      CardType.business => _card.businessType ?? _card.category?.trName(context) ?? context.tr('local_store'),
+      _ => _card.category?.trName(context) ?? effectiveType.trLabel(context),
     };
 
     return Container(
@@ -1417,12 +1417,13 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
 
   Widget _buildProviderCard(BuildContext context, dynamic owner) {
     final primaryDark = AppTheme.primary(context);
-    final double userRating = (owner != null && owner.rating != null && owner.rating > 0)
-        ? (owner.rating as num).toDouble()
-        : (_card.rating > 0 ? _card.rating : 5.0);
-    final int userReviewsCount = (owner != null && owner.reviewsCount != null && owner.reviewsCount > 0)
-        ? (owner.reviewsCount as num).toInt()
-        : (_card.reviewsCount > 0 ? _card.reviewsCount : 1);
+    final int userReviewsCount = owner != null
+        ? (owner.reviewsCount is num ? (owner.reviewsCount as num).toInt() : 0)
+        : _card.reviewsCount;
+    final double rawUserRating = owner != null
+        ? (owner.rating is num ? (owner.rating as num).toDouble() : 0.0)
+        : _card.rating;
+    final double userRating = userReviewsCount > 0 ? rawUserRating : 0.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

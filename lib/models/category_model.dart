@@ -1,4 +1,6 @@
 import '../core/api_config.dart';
+import '../core/app_language.dart';
+import 'package:flutter/widgets.dart';
 
 class CategoryModel {
   static const int typeGeneral = 0;
@@ -47,6 +49,8 @@ class CategoryModel {
         return false;
     }
   }
+
+  String trName(BuildContext context) => AppLanguage.translateCategoryName(name);
 
   factory CategoryModel.fromJson(Map<String, dynamic> json) {
     final rawImg = json['image_url']?.toString();

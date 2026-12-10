@@ -1043,7 +1043,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             ),
                           ),
                           child: Text(
-                            cat.name,
+                            cat.trName(context),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
@@ -1063,7 +1063,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 children: [
                   Text(
                     _selectedCategory != null
-                        ? '${context.tr('nearest')} ${_selectedCategory!.name}'
+                        ? '${context.tr('nearest')} ${_selectedCategory!.trName(context)}'
                         : context.tr('nearest_live_works'),
                     style: TextStyle(
                       fontSize: 18,
@@ -1134,11 +1134,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   },
                 ),
               if (!_isLoading) ...[
-                _buildHomeTypePreviewSection(CardType.service, 'Services Near You', _services),
-                _buildHomeTypePreviewSection(CardType.transport, 'Transport Vehicles Near You', _transports),
-                _buildHomeTypePreviewSection(CardType.job, 'Jobs & Opportunities', _jobs),
-                _buildHomeTypePreviewSection(CardType.freelancer, 'Freelancers Ready for Hire', _freelancers),
-                _buildHomeTypePreviewSection(CardType.business, 'Local Businesses & Stores', _businesses),
+                _buildHomeTypePreviewSection(CardType.service, context.tr('section_services_near_you'), _services),
+                _buildHomeTypePreviewSection(CardType.transport, context.tr('section_transport_near_you'), _transports),
+                _buildHomeTypePreviewSection(CardType.job, context.tr('section_jobs_opportunities'), _jobs),
+                _buildHomeTypePreviewSection(CardType.freelancer, context.tr('section_freelancers_hire'), _freelancers),
+                _buildHomeTypePreviewSection(CardType.business, context.tr('section_local_businesses'), _businesses),
               ],
               const SizedBox(height: 80),
             ],
@@ -1400,7 +1400,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           const Icon(Icons.star_rounded, size: 12, color: Color(0xFFFFB800)),
                           const SizedBox(width: 2),
                           Text(
-                            '${item.rating}',
+                            item.rating.toStringAsFixed(1),
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 10,
@@ -1418,7 +1418,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              '• ${item.category?.name ?? context.tr('driving')}',
+                              '• ${item.category?.trName(context) ?? context.tr('driving')}',
                               style: TextStyle(
                                 fontSize: 9.5,
                                 color: AppTheme.textSecondary(context),

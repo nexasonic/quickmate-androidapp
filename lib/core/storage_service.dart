@@ -22,6 +22,7 @@ class StorageService {
   static const String _privacyAllowMessagesKey = 'privacy_allow_messages';
   static const String _bgLocationDisclosureShownKey = 'bg_location_disclosure_shown';
   static const String _notifiedChatFingerprintsKey = 'notified_chat_fingerprints';
+  static const String _guestViewerKey = 'guest_card_viewer_key';
 
   static SharedPreferences? _prefs;
 
@@ -254,9 +255,22 @@ class StorageService {
     return null;
   }
 
+  static Future<String> getOrCreateGuestViewerKey() async {
+    await init();
+    final existing = _prefs?.getString(_guestViewerKey);
+    if (existing != null && existing.isNotEmpty) return existing;
+    final generated = 'qm_${DateTime.now().microsecondsSinceEpoch}';
+    await _prefs?.setString(_guestViewerKey, generated);
+    return generated;
+  }
+
   // Clear Session
   static Future<void> clearSession() async {
     await init();
+    final preservedGuestKey = _prefs?.getString(_guestViewerKey);
     await _prefs?.clear();
+    if (preservedGuestKey != null && preservedGuestKey.isNotEmpty) {
+      await _prefs?.setString(_guestViewerKey, preservedGuestKey);
+    }
   }
 }

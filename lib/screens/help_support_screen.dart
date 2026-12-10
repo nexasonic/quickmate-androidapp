@@ -21,6 +21,14 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     'Report an Issue',
   ];
 
+  static const Map<String, String> _supportSubjectKeys = {
+    'General Inquiry': 'support_subj_general',
+    'Customer Support & Assistance': 'support_subj_customer',
+    'Business & Partnerships': 'support_subj_business',
+    'Feedback & Suggestions': 'support_subj_feedback',
+    'Report an Issue': 'support_subj_issue',
+  };
+
   static const List<String> _deletionReasons = [
     'No longer need QuickMate',
     'Found an alternative platform',
@@ -29,6 +37,15 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     'Technical issues or bugs',
     'Other',
   ];
+
+  static const Map<String, String> _deletionReasonKeys = {
+    'No longer need QuickMate': 'del_reason_no_longer_need',
+    'Found an alternative platform': 'del_reason_alternative',
+    'Privacy or data concerns': 'del_reason_privacy',
+    'Too many emails or notifications': 'del_reason_emails',
+    'Technical issues or bugs': 'del_reason_bugs',
+    'Other': 'other',
+  };
 
   List<Map<String, String>> _getFaqs(BuildContext context) => [
         {
@@ -161,19 +178,19 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                       ],
 
                       Text(
-                        'Your Name *',
+                        ctx.tr('your_name_req'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textSecondary(ctx)),
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: nameController,
                         style: TextStyle(color: AppTheme.textPrimary(ctx), fontSize: 14),
-                        decoration: _modalInputDecoration(ctx, primaryDark, 'Enter your name'),
+                        decoration: _modalInputDecoration(ctx, primaryDark, ctx.tr('enter_your_name_hint')),
                       ),
                       const SizedBox(height: 12),
 
                       Text(
-                        'Your Email *',
+                        ctx.tr('your_email_req'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textSecondary(ctx)),
                       ),
                       const SizedBox(height: 6),
@@ -181,12 +198,12 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                         controller: emailController,
                         keyboardType: TextInputType.emailAddress,
                         style: TextStyle(color: AppTheme.textPrimary(ctx), fontSize: 14),
-                        decoration: _modalInputDecoration(ctx, primaryDark, 'Enter your email address'),
+                        decoration: _modalInputDecoration(ctx, primaryDark, ctx.tr('enter_your_email_hint')),
                       ),
                       const SizedBox(height: 12),
 
                       Text(
-                        'Subject / Reason *',
+                        ctx.tr('subject_reason_req'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textSecondary(ctx)),
                       ),
                       const SizedBox(height: 6),
@@ -194,10 +211,18 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                         initialValue: selectedSubject,
                         dropdownColor: AppTheme.surface(ctx),
                         style: TextStyle(color: AppTheme.textPrimary(ctx), fontSize: 14),
-                        decoration: _modalInputDecoration(ctx, primaryDark, 'Select reason'),
+                        decoration: _modalInputDecoration(ctx, primaryDark, ctx.tr('select_reason')),
                         isExpanded: true,
                         items: _supportSubjects
-                            .map((s) => DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis)))
+                            .map(
+                              (s) => DropdownMenuItem(
+                                value: s,
+                                child: Text(
+                                  ctx.tr(_supportSubjectKeys[s] ?? s),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
                             .toList(),
                         onChanged: isSending
                             ? null
@@ -210,7 +235,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                       const SizedBox(height: 12),
 
                       Text(
-                        'Message *',
+                        ctx.tr('message_req'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textSecondary(ctx)),
                       ),
                       const SizedBox(height: 6),
@@ -251,7 +276,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
 
                                       if (name.isEmpty || !emailOk || message.isEmpty) {
                                         setModalState(() {
-                                          errorMsg = 'Please enter a valid name, email address, and message.';
+                                          errorMsg = ctx.tr('val_valid_name_email_msg');
                                         });
                                         return;
                                       }
@@ -283,7 +308,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                                           isSending = false;
                                           errorMsg = res.message.isNotEmpty
                                               ? res.message
-                                              : 'Failed to send support message. Please try again.';
+                                              : ctx.tr('failed_send_support_msg');
                                         });
                                       }
                                     },
@@ -295,7 +320,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                                     )
                                   : const Icon(Icons.send_rounded, color: Colors.white, size: 17),
                               label: Text(
-                                isSending ? 'Sending...' : 'Send Message',
+                                isSending ? ctx.tr('sending') : ctx.tr('send_message'),
                                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                               ),
                               style: ElevatedButton.styleFrom(
@@ -365,7 +390,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Delete Your Account?',
+                                  ctx.tr('delete_your_account_q'),
                                   style: TextStyle(
                                     fontSize: 17,
                                     fontWeight: FontWeight.bold,
@@ -374,7 +399,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Everything will be permanently deleted',
+                                  ctx.tr('everything_deleted_warning'),
                                   style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(ctx)),
                                 ),
                               ],
@@ -397,7 +422,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                           border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
                         ),
                         child: Text(
-                          'Deleting your account will permanently remove everything associated with your account: your profile, photos, verification, all posted cards, chat messages, reviews, and saved bookmarks. This action cannot be undone and you will be logged out immediately.',
+                          ctx.tr('delete_account_full_warning'),
                           style: TextStyle(
                             fontSize: 12,
                             height: 1.45,
@@ -425,7 +450,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                       ],
 
                       Text(
-                        'Reason for Deleting Account *',
+                        ctx.tr('reason_delete_account_req'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textSecondary(ctx)),
                       ),
                       const SizedBox(height: 6),
@@ -433,10 +458,18 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                         initialValue: selectedReason,
                         dropdownColor: AppTheme.surface(ctx),
                         style: TextStyle(color: AppTheme.textPrimary(ctx), fontSize: 14),
-                        decoration: _modalInputDecoration(ctx, const Color(0xFFEF4444), 'Select reason'),
+                        decoration: _modalInputDecoration(ctx, const Color(0xFFEF4444), ctx.tr('select_reason')),
                         isExpanded: true,
                         items: _deletionReasons
-                            .map((r) => DropdownMenuItem(value: r, child: Text(r, overflow: TextOverflow.ellipsis)))
+                            .map(
+                              (r) => DropdownMenuItem(
+                                value: r,
+                                child: Text(
+                                  ctx.tr(_deletionReasonKeys[r] ?? r),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
                             .toList(),
                         onChanged: isDeleting
                             ? null
@@ -449,7 +482,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                       const SizedBox(height: 12),
 
                       Text(
-                        'Additional Details (Optional)',
+                        ctx.tr('additional_details_optional'),
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textSecondary(ctx)),
                       ),
                       const SizedBox(height: 6),
@@ -457,7 +490,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                         controller: detailsController,
                         maxLines: 3,
                         style: TextStyle(color: AppTheme.textPrimary(ctx), fontSize: 14),
-                        decoration: _modalInputDecoration(ctx, const Color(0xFFEF4444), 'Tell us why you are leaving...'),
+                        decoration: _modalInputDecoration(ctx, const Color(0xFFEF4444), ctx.tr('tell_us_why_leaving')),
                       ),
                       const SizedBox(height: 12),
 
@@ -488,7 +521,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  'I understand everything related to my account will be permanently deleted.',
+                                  ctx.tr('confirm_delete_checkbox'),
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: AppTheme.textPrimary(ctx),
@@ -544,37 +577,37 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                                           MaterialPageRoute(builder: (_) => const HomeScreen()),
                                           (route) => false,
                                         );
-                                        AppDialogs.showToastModal(
-                                          context,
-                                          message: res.message.isNotEmpty
-                                              ? res.message
-                                              : 'Your account and all associated data have been permanently deleted.',
-                                        );
-                                      } else {
-                                        setModalState(() {
-                                          isDeleting = false;
-                                          errorMsg = res.message.isNotEmpty
-                                              ? res.message
-                                              : 'Could not delete account right now. Please try again.';
-                                        });
-                                      }
-                                    },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFEF4444),
-                                disabledBackgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.45),
-                                padding: const EdgeInsets.symmetric(vertical: 13),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              ),
-                              child: isDeleting
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                    )
-                                  : const Text(
-                                      'Delete Forever',
-                                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                                    ),
+                                          AppDialogs.showToastModal(
+                                            context,
+                                            message: res.message.isNotEmpty
+                                                ? res.message
+                                                : context.tr('account_permanently_deleted'),
+                                          );
+                                        } else {
+                                          setModalState(() {
+                                            isDeleting = false;
+                                            errorMsg = res.message.isNotEmpty
+                                                ? res.message
+                                                : ctx.tr('could_not_delete_account');
+                                          });
+                                        }
+                                      },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFFEF4444),
+                                  disabledBackgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.45),
+                                  padding: const EdgeInsets.symmetric(vertical: 13),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                ),
+                                child: isDeleting
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                      )
+                                    : Text(
+                                        ctx.tr('delete_forever'),
+                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                      ),
                             ),
                           ),
                         ],
@@ -736,7 +769,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Email us directly at support@nexasonic.com',
+                                context.tr('email_us_directly'),
                                 style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(context)),
                               ),
                             ],
@@ -767,9 +800,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
 
               if (isLoggedIn) ...[
                 const SizedBox(height: 24),
-                const Text(
-                  'Account Management',
-                  style: TextStyle(
+                Text(
+                  context.tr('account_management'),
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFFEF4444),
@@ -802,7 +835,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Delete Account',
+                                  context.tr('delete_account'),
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.bold,
@@ -811,7 +844,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Permanently remove your account, cards, messages, and all data.',
+                                  context.tr('delete_account_desc'),
                                   style: TextStyle(fontSize: 12, color: AppTheme.textSecondary(context)),
                                 ),
                               ],
@@ -826,9 +859,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                         child: ElevatedButton.icon(
                           onPressed: _openDeleteAccountModal,
                           icon: const Icon(Icons.delete_forever_rounded, color: Colors.white, size: 19),
-                          label: const Text(
-                            'Delete Account',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                          label: Text(
+                            context.tr('delete_account'),
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFFEF4444),

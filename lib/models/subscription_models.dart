@@ -1,3 +1,5 @@
+import '../core/app_language.dart';
+
 class ActiveSubscriptionInfo {
   final int id;
   final int? planId;
@@ -34,6 +36,10 @@ class ActiveSubscriptionInfo {
     this.adsLabel = 'Ad-Free',
     this.limits = const {},
   });
+
+  String get trTitle => AppLanguage.translateSubscriptionTitle(title);
+  String get trExpiryLabel => AppLanguage.translateExpiryLabel(expiryLabel);
+  String get trAdsLabel => AppLanguage.translateAdsLabel(adsLabel);
 
   factory ActiveSubscriptionInfo.fromJson(Map<String, dynamic> json) {
     final rawLimits = json['limits'] as Map<String, dynamic>? ?? {};
@@ -95,6 +101,8 @@ class SubscriptionUsageItem {
   final bool canCreate;
   final bool hasSubscription;
 
+  String get trLabel => AppLanguage.translateUsageLabel(key, fallbackLabel: label);
+
   SubscriptionUsageItem({
     required this.key,
     required this.label,
@@ -140,6 +148,8 @@ class PlanRoleLimitItem {
     required this.limit,
     required this.isUnlimited,
   });
+
+  String get trLabel => AppLanguage.translateUsageLabel(key, fallbackLabel: label);
 
   factory PlanRoleLimitItem.fromJson(Map<String, dynamic> json) {
     return PlanRoleLimitItem(
@@ -200,6 +210,14 @@ class SubscriptionPlanItem {
     this.actionReason,
   });
 
+  String get trTitle => AppLanguage.translateSubscriptionTitle(title);
+  String get trDescription => AppLanguage.translateSubscriptionDesc(description);
+  String? get trBadgeText => badgeText != null ? AppLanguage.translateBadgeText(badgeText) : null;
+  List<String> get trFeatures => features.map(AppLanguage.translateSubscriptionFeature).toList();
+  String get trFormattedAmount => AppLanguage.translateAmountLabel(formattedAmount);
+  String get trExpiryLabel => AppLanguage.translateExpiryLabel(expiryLabel);
+  String get trAdsLabel => AppLanguage.translateAdsLabel(adsLabel);
+
   factory SubscriptionPlanItem.fromJson(Map<String, dynamic> json) {
     final rawFeatures = json['features'] as List? ?? [];
     final rawRoleLimits = json['role_limits'] as List? ?? [];
@@ -254,6 +272,9 @@ class SubscriptionOverview {
     this.accountType = 'normal',
     this.accountTypeLabel = 'Client / User',
   });
+
+  String get trAccountTypeLabel =>
+      AppLanguage.translateAccountType(accountType, fallbackLabel: accountTypeLabel);
 
   factory SubscriptionOverview.fromJson(Map<String, dynamic> json) {
     final rawSub = json['active_subscription'];
@@ -310,6 +331,12 @@ class SubscriptionHistoryItem {
     required this.expiresAtHuman,
   });
 
+  String get trPlanTitle => AppLanguage.translateSubscriptionTitle(planTitle);
+  String get trExpiryLabel => AppLanguage.translateExpiryLabel(expiryLabel);
+  String get trStatus => AppLanguage.translateSubStatus(status);
+  String get trStartsAtHuman => AppLanguage.translateHumanTime(startsAtHuman);
+  String get trExpiresAtHuman => AppLanguage.translateHumanTime(expiresAtHuman);
+
   factory SubscriptionHistoryItem.fromJson(Map<String, dynamic> json) {
     return SubscriptionHistoryItem(
       id: (json['id'] as num?)?.toInt() ?? 0,
@@ -345,6 +372,10 @@ class SubscriptionTransactionItem {
     this.razorpayPaymentId,
     required this.createdAtHuman,
   });
+
+  String get trPlanTitle => AppLanguage.translateSubscriptionTitle(planTitle);
+  String get trStatus => AppLanguage.translateSubStatus(status);
+  String get trCreatedAtHuman => AppLanguage.translateHumanTime(createdAtHuman);
 
   factory SubscriptionTransactionItem.fromJson(Map<String, dynamic> json) {
     return SubscriptionTransactionItem(

@@ -396,7 +396,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          card.category?.name ?? cardType.trLabel(context),
+                          card.category?.trName(context) ?? cardType.trLabel(context),
                           textAlign: TextAlign.center,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -559,7 +559,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                         const Icon(Icons.star_rounded, size: 13, color: Color(0xFFFFB800)),
                         const SizedBox(width: 2),
                         Text(
-                          card.rating > 0 ? card.rating.toStringAsFixed(1) : context.tr('new_badge'),
+                          (card.reviewsCount > 0 ? card.rating : 0.0).toStringAsFixed(1),
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textPrimary(context)),
                         ),
                       ],

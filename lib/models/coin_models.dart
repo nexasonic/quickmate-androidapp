@@ -1,3 +1,5 @@
+import '../core/app_language.dart';
+
 class CoinRules {
   final int liveWorkRewardCoins;
   final int liveWorkCooldownHours;
@@ -59,6 +61,9 @@ class CoinTransactionItem {
     required this.description,
     required this.createdAtHuman,
   });
+
+  String get trActionLabel => AppLanguage.translateCoinAction(actionLabel);
+  String get trCreatedAtHuman => AppLanguage.translateHumanTime(createdAtHuman);
 
   factory CoinTransactionItem.fromJson(Map<String, dynamic> json) {
     final direction = (json['direction'] ?? 'credit').toString();
@@ -168,6 +173,8 @@ class PurchasedGiftCardItem {
     this.imageUrl,
   });
 
+  String get trRedeemedAtHuman => AppLanguage.translateHumanTime(redeemedAtHuman);
+
   factory PurchasedGiftCardItem.fromJson(Map<String, dynamic> json) {
     final giftCard = json['gift_card'] as Map<String, dynamic>? ?? {};
     return PurchasedGiftCardItem(
@@ -204,6 +211,8 @@ class ReferralItem {
     required this.verifiedCoinsAwarded,
     required this.totalCoins,
   });
+
+  String get trJoinedAtHuman => AppLanguage.translateHumanTime(joinedAtHuman);
 
   factory ReferralItem.fromJson(Map<String, dynamic> json) {
     return ReferralItem(

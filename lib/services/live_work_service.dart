@@ -1,5 +1,6 @@
 import '../core/api_config.dart';
 import '../core/api_service.dart';
+import '../core/storage_service.dart';
 import '../models/card_type.dart';
 import '../models/category_model.dart';
 import '../models/live_work_card_model.dart';
@@ -272,16 +273,27 @@ class LiveWorkService {
   }
 
   /// Record a unique card view for any of the 6 card types.
-  static Future<void> recordCardView(int cardTypeInt, int cardId) async {
+  /// Returns the updated server view count when available.
+  static Future<int?> recordCardView(int cardTypeInt, int cardId) async {
     try {
-      await ApiService.post(
+      final viewerKey = await StorageService.getOrCreateGuestViewerKey();
+      final response = await ApiService.post(
         ApiConfig.recordView,
         body: {
           'card_type': cardTypeInt,
           'card_id': cardId,
+          'viewer_key': viewerKey,
         },
       );
+      if (response.success && response.data is Map<String, dynamic>) {
+        final data = response.data as Map<String, dynamic>;
+        final raw = data['views_count'] ?? data['views'];
+        if (raw is int) return raw;
+        if (raw is num) return raw.toInt();
+        return int.tryParse(raw?.toString() ?? '');
+      }
     } catch (_) {}
+    return null;
   }
 
   /// Fetch active categories for [type] (defaults to Live Work: type 1), with 5-minute memory cache.

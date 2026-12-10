@@ -212,8 +212,14 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
     final dob = profileData['date_of_birth']?.toString() ?? context.tr('not_provided');
     final workingHours = profileData['working_hours']?.toString() ?? context.tr('working_hours_hint');
     final availabilityStatus = profileData['availability_status']?.toString() ?? context.tr('available_for_work');
-    final rating = _fullProfile?['rating'] != null ? (_fullProfile!['rating'] as num).toDouble() : 5.0;
-    final reviewsCount = _fullProfile?['reviews_count'] != null ? (_fullProfile!['reviews_count'] as num).toInt() : 1;
+    final reviewsList = _extractUserReviews();
+    final reviewsCount = _fullProfile?['reviews_count'] != null
+        ? (_fullProfile!['reviews_count'] as num).toInt()
+        : (reviewsList.isNotEmpty ? reviewsList.length : widget.user.reviewsCount);
+    final rawRating = _fullProfile?['rating'] != null
+        ? (_fullProfile!['rating'] as num).toDouble()
+        : widget.user.rating;
+    final rating = (reviewsCount > 0 || reviewsList.isNotEmpty) ? rawRating : 0.0;
 
     final isOnline = profileData['is_online'] == true || widget.user.isOnline;
     final lastSeenHuman = translateLastSeenHuman(context, profileData['last_seen_human']?.toString());
@@ -1266,7 +1272,7 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
                 Text(
                   context.trParams('based_on_reviews', {
                     'count': '$totalReviewsCount',
-                    'label': reviewsCount == 1 ? context.tr('review_singular') : context.tr('reviews'),
+                    'label': totalReviewsCount == 1 ? context.tr('review_singular') : context.tr('reviews'),
                   }),
                   style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                 ),
@@ -1742,7 +1748,7 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            empType,
+                            AppLanguage.translateEmpType(empType),
                             style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: primaryDark),
                           ),
                         ),
@@ -1819,9 +1825,12 @@ class _UserPublicProfileScreenState extends State<UserPublicProfileScreen> {
             final bool isCurrent = edu['is_current'] == true || edu['is_current'] == 1;
             final desc = edu['description']?.toString();
 
-            String titleStr = degree;
+            String titleStr = AppLanguage.translateDegree(degree);
             if (fieldOfStudy != null && fieldOfStudy.isNotEmpty) {
-              titleStr += ' in $fieldOfStudy';
+              titleStr = context.trParams('in_relation', {
+                'degree': titleStr,
+                'field': fieldOfStudy,
+              });
             }
 
             String periodStr = '';

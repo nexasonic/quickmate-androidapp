@@ -401,7 +401,7 @@ class AppDialogs {
               if (planTitle != null && planTitle.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
-                  planTitle,
+                  AppLanguage.translateSubscriptionTitle(planTitle),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -424,7 +424,7 @@ class AppDialogs {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    '$used / $limit used',
+                    context.trParams('used_of_limit', {'used': '$used', 'limit': '$limit'}),
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
@@ -590,7 +590,10 @@ class AppDialogs {
                                     border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
                                   ),
                                   child: Text(
-                                    announcement.displayBadge.toUpperCase(),
+                                    AppLanguage.translateAnnouncementBadge(
+                                      announcement.type,
+                                      announcement.displayBadge,
+                                    ).toUpperCase(),
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 10,
@@ -712,7 +715,7 @@ class AppDialogs {
                                           ),
                                         )
                                       : Text(
-                                          announcement.okButtonText,
+                                          AppLanguage.translateAnnouncementOk(announcement.okButtonText),
                                           style: const TextStyle(
                                             fontWeight: FontWeight.w800,
                                             fontSize: 14,
