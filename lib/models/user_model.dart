@@ -95,8 +95,6 @@ class UserModel {
   List<CardType> get allowedCardTypes =>
       CardType.allowedForAccountType(accountType);
 
-  bool canManageCardType(CardType type) => allowedCardTypes.contains(type);
-
   factory UserModel.fromJson(Map<String, dynamic> json) {
     final profile = json['profile'] as Map<String, dynamic>? ?? {};
     final userMap = json['user'] as Map<String, dynamic>? ?? {};

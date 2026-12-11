@@ -220,15 +220,31 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> with Widg
                   activeTrackColor: primaryDark,
                   onChanged: (val) async {
                     setState(() => _showLocation = val);
-                    await StorageService.savePrivacyShowLocation(val);
                     int pausedCount = 0;
                     if (AuthService.isLoggedIn()) {
                       final res = await ProfileService.updateProfile(showLocation: val);
+                      if (!res.success) {
+                        if (mounted) {
+                          setState(() => _showLocation = !val);
+                          await StorageService.savePrivacyShowLocation(!val);
+                          if (context.mounted) {
+                            AppDialogs.showToastModal(
+                              context,
+                              message: res.message.isNotEmpty ? res.message : context.tr('failed_update_privacy'),
+                              icon: Icons.error_outline_rounded,
+                              iconColor: Colors.redAccent,
+                              iconBgColor: const Color(0xFFFEE2E2),
+                            );
+                          }
+                        }
+                        return;
+                      }
                       if (res.data is Map<String, dynamic>) {
                         final rawPaused = (res.data as Map<String, dynamic>)['paused_live_works_count'];
                         pausedCount = rawPaused is int ? rawPaused : int.tryParse(rawPaused?.toString() ?? '0') ?? 0;
                       }
                     }
+                    await StorageService.savePrivacyShowLocation(val);
                     if (!val && context.mounted) {
                       final msg = pausedCount > 0
                           ? '${context.tr('location_disabled_alert_desc')} ${context.trParams('live_works_paused_notice', {'count': pausedCount.toString()})}'

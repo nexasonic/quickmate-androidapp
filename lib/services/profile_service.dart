@@ -5,6 +5,7 @@ import '../core/app_language.dart';
 import '../core/app_theme.dart';
 import '../core/storage_service.dart';
 import '../models/user_model.dart';
+import 'ads_service.dart';
 import 'auth_service.dart';
 
 class ProfileService {
@@ -66,6 +67,7 @@ class ProfileService {
       final userModel = UserModel.fromJson(dataMap);
       await StorageService.saveUser(userModel.toJson());
       await applySyncedSettings(dataMap);
+      await AdsService.syncFromApiPayload(dataMap);
       return userModel;
     }
     return AuthService.getStoredUser();
@@ -79,6 +81,7 @@ class ProfileService {
         final dataMap = response.data as Map<String, dynamic>;
         final userModel = UserModel.fromJson(dataMap);
         await StorageService.saveUser(userModel.toJson());
+        await AdsService.syncFromApiPayload(dataMap);
         return dataMap;
       }
     }

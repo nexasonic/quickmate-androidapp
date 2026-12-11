@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'card_detail_screen.dart';
+import 'chat_detail_screen.dart';
 import 'core/app_dialogs.dart';
 import 'core/app_language.dart';
 import 'core/app_theme.dart';
@@ -10,9 +11,9 @@ import 'map_view_screen.dart';
 import 'profile_screen.dart';
 import 'my_cards_screen.dart';
 import 'models/card_type.dart';
-import 'models/category_model.dart';
 import 'models/live_work_card_model.dart';
 import 'models/user_model.dart';
+import 'services/ads_service.dart';
 import 'services/announcement_service.dart';
 import 'services/auth_service.dart';
 import 'services/chat_notification_service.dart';
@@ -48,8 +49,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<LiveWorkCardModel> _jobs = [];
   List<LiveWorkCardModel> _freelancers = [];
   List<LiveWorkCardModel> _businesses = [];
-  List<CategoryModel> _categories = [];
-  CategoryModel? _selectedCategory;
   CardType _selectedDiscoverType = CardType.liveWork;
   bool _isLoading = true;
   bool _hasLoadedInitialHome = false;
@@ -206,8 +205,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _jobs = homeData['jobs'] as List<LiveWorkCardModel>? ?? [];
       _freelancers = homeData['freelancers'] as List<LiveWorkCardModel>? ?? [];
       _businesses = homeData['businesses'] as List<LiveWorkCardModel>? ?? [];
-      _categories = homeData['categories'] as List<CategoryModel>? ?? [];
     });
+
+    if (mounted &&
+        (ModalRoute.of(context)?.isCurrent ?? false) &&
+        _selectedIndex != 2) {
+      unawaited(AdsService.maybeShowInterstitial(placement: 'app_resume'));
+    }
   }
 
   @override
@@ -245,11 +249,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  void _openDiscoverType(CardType type, {CategoryModel? category}) {
+  void _openDiscoverType(CardType type) {
     final bool wasActivated = _activatedTabs.contains(1);
     setState(() {
       _selectedDiscoverType = type;
-      if (category != null) _selectedCategory = category;
       _activatedTabs.add(1);
       _selectedIndex = 1;
       _tabLastRefreshed[1] = DateTime.now();
@@ -257,7 +260,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     if (wasActivated) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _discoverKey.currentState?.selectCardType(type, category: category);
+        _discoverKey.currentState?.selectCardType(type);
       });
     }
   }
@@ -268,11 +271,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _onTabSelected(int index) {
+    final bool changedTab = _selectedIndex != index;
     final bool isFirstActivation = !_activatedTabs.contains(index);
     setState(() {
       _activatedTabs.add(index);
       _selectedIndex = index;
     });
+
+    if (changedTab && (index == 1 || index == 3 || index == 4)) {
+      unawaited(AdsService.maybeShowInterstitial(placement: 'bottom_tab_$index'));
+    }
 
     if (index == 0) {
       if (!AuthService.isLoggedIn()) {
@@ -366,7 +374,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _jobs = homeData['jobs'] as List<LiveWorkCardModel>? ?? [];
       _freelancers = homeData['freelancers'] as List<LiveWorkCardModel>? ?? [];
       _businesses = homeData['businesses'] as List<LiveWorkCardModel>? ?? [];
-      _categories = homeData['categories'] as List<CategoryModel>? ?? [];
       _isLoading = false;
       _hasLoadedInitialHome = true;
     });
@@ -552,9 +559,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   List<LiveWorkCardModel> get _displayedLiveWorks {
     List<LiveWorkCardModel> list = _liveWorks.where((c) => c.isVisiblePublicly).toList();
-    if (_selectedCategory != null) {
-      list = list.where((c) => c.category?.id == _selectedCategory!.id).toList();
-    }
     list.sort((a, b) {
       final userLat = PresenceService.currentLatitude;
       final userLng = PresenceService.currentLongitude;
@@ -585,7 +589,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ? DiscoverScreen(
                   key: _discoverKey,
                   initialCardType: _selectedDiscoverType,
-                  initialCategory: _selectedCategory,
                   initialSearch: _searchQuery,
                 )
               : const SizedBox.shrink(),
@@ -959,121 +962,42 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
               const SizedBox(height: 22),
 
-              // Categories Header
+              // Live Work Grid Header
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    context.tr('popular_categories'),
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary(context),
+                  Expanded(
+                    child: Text(
+                      context.tr('nearest_live_works'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textPrimary(context),
+                      ),
                     ),
                   ),
                   TextButton(
-                    onPressed: () => _onTabSelected(1),
+                    onPressed: () => _openDiscoverType(CardType.liveWork),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(context.tr('view_all'), style: TextStyle(color: AppTheme.textSecondary(context))),
-                        Icon(Icons.chevron_right, size: 16, color: AppTheme.textSecondary(context)),
+                        Text(
+                          context.tr('view_all'),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold,
+                            color: primaryDark,
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, size: 16, color: primaryDark),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-
-              // Horizontal Scrollable Workable Categories
-              if (_categories.isNotEmpty)
-                SizedBox(
-                  height: 38,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: _categories.length + 1,
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        final bool isAllSelected = _selectedCategory == null;
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _selectedCategory = null;
-                            });
-                          },
-                          child: Container(
-                            margin: const EdgeInsets.only(right: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: isAllSelected ? primaryDark : AppTheme.surface(context),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: isAllSelected ? primaryDark : AppTheme.border(context),
-                              ),
-                            ),
-                            child: Text(
-                              context.tr('all'),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: isAllSelected ? Colors.white : AppTheme.textPrimary(context),
-                              ),
-                            ),
-                          ),
-                        );
-                      }
-
-                      final cat = _categories[index - 1];
-                      final bool isSelected = _selectedCategory?.id == cat.id;
-
-                      return GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _selectedCategory = isSelected ? null : cat;
-                          });
-                        },
-                        child: Container(
-                          margin: const EdgeInsets.only(right: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: isSelected ? primaryDark : AppTheme.surface(context),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: isSelected ? primaryDark : AppTheme.border(context),
-                            ),
-                          ),
-                          child: Text(
-                            cat.trName(context),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                              color: isSelected ? Colors.white : AppTheme.textPrimary(context),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              const SizedBox(height: 25),
-
-              // Live Work Grid Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    _selectedCategory != null
-                        ? '${context.tr('nearest')} ${_selectedCategory!.trName(context)}'
-                        : context.tr('nearest_live_works'),
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.textPrimary(context),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
               // Service Cards Grid (Only 6 Cards)
               if (_isLoading)
@@ -1117,18 +1041,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   itemBuilder: (context, index) {
                     final item = _displayedLiveWorks[index];
                     return GestureDetector(
-                      onTap: () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => CardDetailScreen(
-                              card: item,
-                              cardType: item.canonicalCardTypeSlug,
-                            ),
-                          ),
-                        );
-                        _loadData();
-                      },
+                      onTap: () => _openCardDetail(item),
                       child: _buildLiveWorkCard(item),
                     );
                   },
@@ -1148,6 +1061,61 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  double _homeSectionHeight(CardType type) {
+    return switch (type) {
+      CardType.liveWork => 245,
+      CardType.freelancer => 290,
+      CardType.service => 332,
+      CardType.transport => 338,
+      CardType.job => 352,
+      CardType.business => 355,
+    };
+  }
+
+  Future<void> _openCardDetail(LiveWorkCardModel item) async {
+    await AdsService.maybeShowInterstitial(placement: 'home_card_detail');
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CardDetailScreen(
+          card: item,
+          cardType: item.canonicalCardTypeSlug,
+        ),
+      ),
+    );
+    if (mounted) {
+      _loadData();
+    }
+  }
+
+  void _openCardChat(LiveWorkCardModel item) {
+    if (!AuthService.isLoggedIn()) {
+      AppDialogs.showLoginRequiredModal(
+        context,
+        message: context.tr('sign_in_chat_provider'),
+        onLoginSuccess: _loadData,
+      );
+      return;
+    }
+    if (item.user?.id == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChatDetailScreen(
+          targetUserId: item.user!.id,
+          card: item,
+          chatData: {
+            'name': item.businessName ?? item.user!.name,
+            'avatar': item.user!.avatarUrl,
+            'isOnline': item.user!.isOnline,
+            'last_seen': item.user!.lastSeenHuman,
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _buildHomeTypePreviewSection(
     CardType type,
     String title,
@@ -1155,6 +1123,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   ) {
     final visible = items.where((c) => c.isVisiblePublicly).toList();
     if (visible.isEmpty) return const SizedBox.shrink();
+    final sectionHeight = _homeSectionHeight(type);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1206,7 +1175,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 10),
         SizedBox(
-          height: (type == CardType.freelancer || type == CardType.liveWork) ? 245 : 275,
+          height: sectionHeight,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
@@ -1215,30 +1184,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             itemBuilder: (context, index) {
               final item = visible[index];
               final isCompactGridTile = type == CardType.freelancer || type == CardType.liveWork;
-              final dispatcher = DiscoverCardDispatcher(
-                card: item,
-                onTap: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => CardDetailScreen(
-                        card: item,
-                        cardType: item.canonicalCardTypeSlug,
-                      ),
-                    ),
-                  );
-                  if (mounted) _loadData();
-                },
-                onBookmarkTap: () => _toggleBookmark(item),
-              );
               return SizedBox(
                 width: isCompactGridTile ? 195 : 310,
-                child: isCompactGridTile
-                    ? dispatcher
-                    : SingleChildScrollView(
-                        physics: const NeverScrollableScrollPhysics(),
-                        child: dispatcher,
-                      ),
+                height: sectionHeight,
+                child: DiscoverCardDispatcher(
+                  card: item,
+                  onTap: () => _openCardDetail(item),
+                  onBookmarkTap: () => _toggleBookmark(item),
+                  onChatTap: () => _openCardChat(item),
+                ),
               );
             },
           ),
@@ -1283,76 +1237,85 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         cacheWidth: 600,
                         errorBuilder: (context, error, stackTrace) => Container(
                           height: 90,
+                          width: double.infinity,
                           color: AppTheme.subtleBackground(context),
                           child: Icon(Icons.work_outline, color: AppTheme.textSecondary(context)),
                         ),
                       )
                     : Container(
                         height: 90,
+                        width: double.infinity,
                         color: AppTheme.subtleBackground(context),
                         child: Icon(Icons.work_outline, color: AppTheme.textSecondary(context)),
                       ),
               ),
 
-              // Top Left Online / Offline Tag
+              // Top Status & Bookmark Row
               Positioned(
                 top: 8,
                 left: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: isOnline ? const Color(0xFF10B981) : const Color(0xFF334155).withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        isOnline ? context.tr('online') : item.getTrFormattedLastSeen(context),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Bookmark Heart on Top Right of Image
-              Positioned(
-                top: 8,
                 right: 8,
-                child: GestureDetector(
-                  onTap: () => _toggleBookmark(item),
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surface(context).withValues(alpha: 0.9),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 6,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: isOnline ? const Color(0xFF10B981) : const Color(0xFF334155).withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                      ],
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                isOnline ? context.tr('online') : item.getTrFormattedLastSeen(context),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    child: Icon(
-                      item.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                      size: 16,
-                      color: item.isFavorite ? Colors.red : AppTheme.textPrimary(context),
+                    const SizedBox(width: 6),
+                    GestureDetector(
+                      onTap: () => _toggleBookmark(item),
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: AppTheme.surface(context).withValues(alpha: 0.9),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.08),
+                              blurRadius: 6,
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          item.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                          size: 16,
+                          color: item.isFavorite ? Colors.red : AppTheme.textPrimary(context),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ],
@@ -1366,148 +1329,155 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Worker Name + Verified Badge
-                      Row(
+                  Flexible(
+                    child: SingleChildScrollView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Flexible(
-                            child: Text(
-                              userName.toUpperCase(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w900,
-                                fontSize: 11.5,
-                                color: AppTheme.textPrimary(context),
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ),
-                          if (item.user?.isVerified == true) ...[
-                            const SizedBox(width: 4),
-                            const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 13),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-
-                      // Rating & Reviews directly under User Name + Category Subtitle
-                      Row(
-                        children: [
-                          const Icon(Icons.star_rounded, size: 12, color: Color(0xFFFFB800)),
-                          const SizedBox(width: 2),
-                          Text(
-                            item.rating.toStringAsFixed(1),
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 10,
-                              color: AppTheme.textPrimary(context),
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          Text(
-                            ' (${item.reviewsCount})',
-                            style: TextStyle(
-                              fontSize: 9,
-                              color: AppTheme.textSecondary(context),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              '• ${item.category?.trName(context) ?? context.tr('driving')}',
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                color: AppTheme.textSecondary(context),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-
-                      // Task Title Pill Box
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                        decoration: BoxDecoration(
-                          color: AppTheme.isDark(context) ? const Color(0xFF134E4A) : const Color(0xFFE6F4F1),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: AppTheme.isDark(context) ? const Color(0xFF115E59) : const Color(0xFFC7F3E2),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.bolt_rounded,
-                              size: 11,
-                              color: AppTheme.isDark(context) ? const Color(0xFF2DD4BF) : primaryDark,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                item.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.isDark(context) ? const Color(0xFF2DD4BF) : primaryDark,
+                          // Worker Name + Verified Badge
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  userName.toUpperCase(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 11.5,
+                                    color: AppTheme.textPrimary(context),
+                                    letterSpacing: 0.3,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-
-                      // Card Updated Time Subtitle
-                      Row(
-                        children: [
-                          Icon(Icons.access_time_rounded, size: 10, color: AppTheme.textSecondary(context)),
-                          const SizedBox(width: 3),
-                          Text(
-                            item.getTrFormattedTimeAgo(context),
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.textSecondary(context),
-                            ),
+                              if (item.user?.isVerified == true) ...[
+                                const SizedBox(width: 4),
+                                const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 13),
+                              ],
+                            ],
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
+                          const SizedBox(height: 2),
 
-                      // Location & Calculated Distance
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.location_on_outlined,
-                            size: 11,
-                            color: AppTheme.isDark(context) ? const Color(0xFF2DD4BF) : const Color(0xFF094943),
+                          // Rating & Reviews directly under User Name + Category Subtitle
+                          Row(
+                            children: [
+                              const Icon(Icons.star_rounded, size: 12, color: Color(0xFFFFB800)),
+                              const SizedBox(width: 2),
+                              Text(
+                                item.rating.toStringAsFixed(1),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 10,
+                                  color: AppTheme.textPrimary(context),
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                ' (${item.reviewsCount})',
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  color: AppTheme.textSecondary(context),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  '• ${item.category?.trName(context) ?? context.tr('driving')}',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    color: AppTheme.textSecondary(context),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 3),
-                          Expanded(
-                            child: Text(
-                              item.getTrLocationSummary(context, PresenceService.currentLatitude, PresenceService.currentLongitude),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 9,
-                                color: AppTheme.isDark(context) ? const Color(0xFF2DD4BF) : const Color(0xFF094943),
-                                fontWeight: FontWeight.w700,
+                          const SizedBox(height: 5),
+
+                          // Task Title Pill Box
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                            decoration: BoxDecoration(
+                              color: AppTheme.isDark(context) ? const Color(0xFF134E4A) : const Color(0xFFE6F4F1),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: AppTheme.isDark(context) ? const Color(0xFF115E59) : const Color(0xFFC7F3E2),
                               ),
                             ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.bolt_rounded,
+                                  size: 11,
+                                  color: AppTheme.isDark(context) ? const Color(0xFF2DD4BF) : primaryDark,
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    item.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppTheme.isDark(context) ? const Color(0xFF2DD4BF) : primaryDark,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+
+                          // Card Updated Time Subtitle
+                          Row(
+                            children: [
+                              Icon(Icons.access_time_rounded, size: 10, color: AppTheme.textSecondary(context)),
+                              const SizedBox(width: 3),
+                              Text(
+                                item.getTrFormattedTimeAgo(context),
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.textSecondary(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+
+                          // Location & Calculated Distance
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.location_on_outlined,
+                                size: 11,
+                                color: AppTheme.isDark(context) ? const Color(0xFF2DD4BF) : const Color(0xFF094943),
+                              ),
+                              const SizedBox(width: 3),
+                              Expanded(
+                                child: Text(
+                                  item.getTrLocationSummary(context, PresenceService.currentLatitude, PresenceService.currentLongitude),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    color: AppTheme.isDark(context) ? const Color(0xFF2DD4BF) : const Color(0xFF094943),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
+
+                  const SizedBox(height: 4),
 
                   // Price Tag Pill Badge under Location
                   Container(

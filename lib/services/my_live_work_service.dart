@@ -26,10 +26,6 @@ class MyLiveWorkService {
     return [];
   }
 
-  /// Fetch all Live Work cards owned by the authenticated user.
-  static Future<List<LiveWorkCardModel>> fetchMyLiveWorkCards() =>
-      fetchMyCards(type: CardType.liveWork);
-
   static Map<String, String> _flattenMultipartFields(
     Map<String, dynamic> source, {
     String? methodOverride,
@@ -125,6 +121,7 @@ class MyLiveWorkService {
     String? description,
     double? price,
     String? priceType,
+    String? priceUnit,
     String? location,
     String? expiryTime,
     List<String>? tags,
@@ -132,7 +129,6 @@ class MyLiveWorkService {
     int? mainImageIdx,
     String? workType,
     int? experienceYears,
-    bool? isUrgent,
   }) async {
     final clampedHours = _parseClampedHours(expiryTime);
     final normalizedAvailability = clampedHours != null
@@ -145,6 +141,7 @@ class MyLiveWorkService {
       'description': ?description,
       'price': ?price,
       'price_type': ?priceType,
+      if (priceUnit != null && priceUnit.isNotEmpty) 'price_unit': priceUnit,
       'location': ?location,
       'expiry_time': ?normalizedAvailability,
       'availability': ?normalizedAvailability,
@@ -153,7 +150,6 @@ class MyLiveWorkService {
       'main_image_idx': ?mainImageIdx,
       if (workType != null && workType.isNotEmpty) 'work_type': workType,
       'experience_years': ?experienceYears,
-      if (isUrgent == true) 'is_urgent': 1,
     };
 
     if (images != null && images.isNotEmpty) {
@@ -183,6 +179,7 @@ class MyLiveWorkService {
     String? description,
     double? price,
     String? priceType,
+    String? priceUnit,
     String? location,
     String? expiryTime,
     List<String>? tags,
@@ -192,7 +189,6 @@ class MyLiveWorkService {
     List<int>? removeImageIds,
     String? workType,
     int? experienceYears,
-    bool? isUrgent,
   }) async {
     final clampedHours = _parseClampedHours(expiryTime);
     final normalizedAvailability = clampedHours != null
@@ -205,6 +201,7 @@ class MyLiveWorkService {
       'description': ?description,
       'price': ?price,
       'price_type': ?priceType,
+      if (priceUnit != null && priceUnit.isNotEmpty) 'price_unit': priceUnit,
       'location': ?location,
       'expiry_time': ?normalizedAvailability,
       'availability': ?normalizedAvailability,
@@ -215,7 +212,6 @@ class MyLiveWorkService {
       if (removeImageIds != null && removeImageIds.isNotEmpty) 'remove_image_ids': removeImageIds.join(','),
       'work_type': ?workType,
       'experience_years': ?experienceYears,
-      if (isUrgent != null) 'is_urgent': isUrgent ? 1 : 0,
     };
 
     final stringFields = <String, String>{

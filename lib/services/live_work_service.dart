@@ -1,6 +1,7 @@
 import '../core/api_config.dart';
 import '../core/api_service.dart';
 import '../core/storage_service.dart';
+import 'ads_service.dart';
 import '../models/card_type.dart';
 import '../models/category_model.dart';
 import '../models/live_work_card_model.dart';
@@ -155,26 +156,6 @@ class LiveWorkService {
         perPage: perPage,
       );
 
-  /// Fetch paginated Live Work cards with optional search, category, coordinate distance, and sorting.
-  static Future<List<LiveWorkCardModel>> fetchLiveWorkCards({
-    String? search,
-    int? categoryId,
-    String? sort,
-    double? lat,
-    double? lng,
-    int page = 1,
-  }) async {
-    final paginated = await fetchLiveWorkCardsPaginated(
-      search: search,
-      categoryId: categoryId,
-      sort: sort,
-      lat: lat,
-      lng: lng,
-      page: page,
-    );
-    return paginated.cards;
-  }
-
   /// Fetch full details of a specific card by type and ID, along with not-found / expired status.
   static Future<({LiveWorkCardModel? card, bool notFound})> fetchCardDetailWithStatus(
     int id, {
@@ -189,12 +170,6 @@ class LiveWorkService {
       }
     }
     return (card: null, notFound: response.statusCode == 404);
-  }
-
-  /// Fetch full details of a specific card by type and ID.
-  static Future<LiveWorkCardModel?> fetchLiveWorkDetails(int id, {String cardType = 'live-work'}) async {
-    final result = await fetchCardDetailWithStatus(id, cardType: cardType);
-    return result.card;
   }
 
   /// Fetch aggregated home feed for Live Works and optional other card types.
@@ -226,6 +201,7 @@ class LiveWorkService {
 
     if (response.success && response.data != null) {
       final data = response.data as Map<String, dynamic>;
+      await AdsService.syncFromApiPayload(data);
 
       final liveWorks = parseList(data['live_works']);
       final List categoriesList = data['categories'] ?? [];

@@ -12,6 +12,7 @@ import 'models/card_type.dart';
 import 'models/live_work_card_model.dart';
 import 'models/user_model.dart';
 import 'my_cards_screen.dart';
+import 'services/ads_service.dart';
 import 'services/auth_service.dart';
 import 'services/presence_service.dart';
 import 'widgets/user_avatar.dart';
@@ -237,16 +238,6 @@ class MapPinModel {
     );
   }
 
-  String get formattedPrice {
-    if (price == null || price == 0) return 'Negotiable';
-    if (price is String) return price.toString();
-    if (price is num) {
-      final pVal = (price as num) % 1 == 0 ? (price as num).toInt().toString() : (price as num).toStringAsFixed(2);
-      return '$currency $pVal';
-    }
-    return '$currency $price';
-  }
-
   String getTrFormattedPrice(BuildContext context) {
     if (price == null || price == 0) return context.tr('negotiable');
     if (price is String) {
@@ -262,16 +253,6 @@ class MapPinModel {
       return '$currency $pVal';
     }
     return '$currency $price';
-  }
-
-  String get formattedDistance {
-    if (distanceKm > 0) {
-      if (distanceKm < 1.0) {
-        return '${(distanceKm * 1000).round()} m away';
-      }
-      return '${distanceKm.toStringAsFixed(1)} km away';
-    }
-    return 'Nearby';
   }
 
   String getTrFormattedDistance(BuildContext context) {
@@ -479,22 +460,12 @@ class MapViewScreenState extends State<MapViewScreen> {
       _pins = parsedPins;
       _userGroups = groupsList;
 
-      if (_userGroups.isNotEmpty) {
-        if (_selectedGroup == null || !isCameraMove) {
-          final youGroup = _userGroups.firstWhere(
-            (g) => g.isCurrentUser || g.userName == 'YOU',
-            orElse: () => _userGroups.first,
-          );
-          _selectedGroup = youGroup;
-        } else {
-          final matchingGroup = _userGroups.where((g) =>
-              (g.isCurrentUser && _selectedGroup!.isCurrentUser) ||
-              (g.userId != null && g.userId == _selectedGroup!.userId) ||
-              g.userName == _selectedGroup!.userName);
-          if (matchingGroup.isNotEmpty) {
-            _selectedGroup = matchingGroup.first;
-          }
-        }
+      if (_selectedGroup != null) {
+        final matchingGroup = _userGroups.where((g) =>
+            (g.isCurrentUser && _selectedGroup!.isCurrentUser) ||
+            (g.userId != null && g.userId == _selectedGroup!.userId) ||
+            g.userName == _selectedGroup!.userName);
+        _selectedGroup = matchingGroup.isNotEmpty ? matchingGroup.first : null;
       }
       _isLoading = false;
     });
@@ -505,13 +476,15 @@ class MapViewScreenState extends State<MapViewScreen> {
   }
 
   void _zoomIn() {
-    _currentZoom = (_currentZoom + 1.0).clamp(3.0, 18.0);
-    _mapController.move(_mapController.camera.center, _currentZoom);
+    final nextZoom = (_mapController.camera.zoom + 1.0).clamp(3.0, 18.0);
+    _currentZoom = nextZoom;
+    _mapController.move(_mapController.camera.center, nextZoom);
   }
 
   void _zoomOut() {
-    _currentZoom = (_currentZoom - 1.0).clamp(3.0, 18.0);
-    _mapController.move(_mapController.camera.center, _currentZoom);
+    final nextZoom = (_mapController.camera.zoom - 1.0).clamp(3.0, 18.0);
+    _currentZoom = nextZoom;
+    _mapController.move(_mapController.camera.center, nextZoom);
   }
 
   Future<void> _recenter() async {
@@ -547,7 +520,7 @@ class MapViewScreenState extends State<MapViewScreen> {
     } catch (_) {}
   }
 
-  void _navigateToCardDetail(MapPinModel pin) {
+  Future<void> _navigateToCardDetail(MapPinModel pin) async {
     final UserModel? initialOwner = pin.userId != null
         ? UserModel(
             id: pin.userId!,
@@ -576,7 +549,10 @@ class MapViewScreenState extends State<MapViewScreen> {
 
     final normalizedCardType = pin.resolvedCardType.apiSlug;
 
-    Navigator.push(
+    await AdsService.maybeShowInterstitial(placement: 'map_card_detail');
+    if (!mounted) return;
+
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => CardDetailScreen(
@@ -737,6 +713,13 @@ class MapViewScreenState extends State<MapViewScreen> {
                                   minZoom: 3.0,
                                   maxZoom: 18.0,
                                   onPositionChanged: _onPositionChanged,
+                                  onTap: (_, _) {
+                                    if (_selectedGroup != null) {
+                                      setState(() {
+                                        _selectedGroup = null;
+                                      });
+                                    }
+                                  },
                                 ),
                                 children: [
                                   TileLayer(
@@ -761,6 +744,7 @@ class MapViewScreenState extends State<MapViewScreen> {
                                         width: 85,
                                         height: 85,
                                         child: GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
                                           onTap: () {
                                             setState(() {
                                               _selectedGroup = group;

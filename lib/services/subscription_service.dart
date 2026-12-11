@@ -1,6 +1,7 @@
 import '../core/api_config.dart';
 import '../core/api_service.dart';
 import '../core/storage_service.dart';
+import 'ads_service.dart';
 import '../models/subscription_models.dart';
 
 class SubscriptionService {
@@ -67,6 +68,7 @@ class SubscriptionService {
   }
 
   static Future<void> _syncStoredSubscription(dynamic activeSubJson) async {
+    await AdsService.syncFromApiPayload({'active_subscription': activeSubJson});
     final existing = StorageService.getUser();
     if (existing == null) return;
     final updated = Map<String, dynamic>.from(existing);

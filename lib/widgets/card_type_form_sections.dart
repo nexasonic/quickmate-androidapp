@@ -13,7 +13,6 @@ class MultiTypeCardDraft {
   // Live Work extra optional fields
   final TextEditingController workTypeCtrl;
   final TextEditingController experienceYearsCtrl;
-  bool isUrgent;
 
   // Service fields
   String availableFromDay;
@@ -66,7 +65,6 @@ class MultiTypeCardDraft {
     this.longitude,
     String? workType,
     int? experienceYears,
-    this.isUrgent = false,
     String? availableFromDay,
     String? availableToDay,
     String? availableFromTime,

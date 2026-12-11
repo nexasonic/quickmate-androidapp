@@ -295,16 +295,23 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                               image: pickedImage,
                               removeImage: removeImage,
                             );
-                            if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                             if (res.success) {
+                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                               _loadData();
-                            } else if (mounted && res.isSubscriptionError) {
-                              _handleSubscriptionResponseError(res);
-                            } else if (mounted) {
-                              AppDialogs.showToastModal(
-                                context,
-                                message: res.message.isNotEmpty ? res.message : context.tr('failed_save_item'),
-                              );
+                            } else if (res.isSubscriptionError) {
+                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                              if (mounted) _handleSubscriptionResponseError(res);
+                            } else {
+                              if (sheetCtx.mounted) setModalState(() => isSaving = false);
+                              if (mounted) {
+                                AppDialogs.showToastModal(
+                                  context,
+                                  message: res.message.isNotEmpty ? res.message : context.tr('failed_save_item'),
+                                  icon: Icons.error_outline_rounded,
+                                  iconColor: Colors.redAccent,
+                                  iconBgColor: const Color(0xFFFEE2E2),
+                                );
+                              }
                             }
                           },
                     child: Text(existing != null ? modalCtx.tr('save_item') : modalCtx.tr('add_item')),
@@ -467,16 +474,23 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                               image: pickedImage,
                               removeImage: removeImage,
                             );
-                            if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                             if (res.success) {
+                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                               _loadData();
-                            } else if (mounted && res.isSubscriptionError) {
-                              _handleSubscriptionResponseError(res);
-                            } else if (mounted) {
-                              AppDialogs.showToastModal(
-                                context,
-                                message: res.message.isNotEmpty ? res.message : context.tr('failed_publish_post'),
-                              );
+                            } else if (res.isSubscriptionError) {
+                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                              if (mounted) _handleSubscriptionResponseError(res);
+                            } else {
+                              if (sheetCtx.mounted) setModalState(() => isSaving = false);
+                              if (mounted) {
+                                AppDialogs.showToastModal(
+                                  context,
+                                  message: res.message.isNotEmpty ? res.message : context.tr('failed_publish_post'),
+                                  icon: Icons.error_outline_rounded,
+                                  iconColor: Colors.redAccent,
+                                  iconBgColor: const Color(0xFFFEE2E2),
+                                );
+                              }
                             }
                           },
                     child: Text(existing != null ? modalCtx.tr('save_post') : modalCtx.tr('publish_offer_post')),
@@ -611,6 +625,24 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
     );
   }
 
+  Future<void> _deleteEntry(Future<ApiResponse> Function() deleteFn) async {
+    final res = await deleteFn();
+    if (!mounted) return;
+    if (res.success) {
+      _loadData();
+    } else if (res.isSubscriptionError) {
+      _handleSubscriptionResponseError(res);
+    } else {
+      AppDialogs.showToastModal(
+        context,
+        message: res.message.isNotEmpty ? res.message : context.tr('unable_delete_item'),
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+        iconBgColor: const Color(0xFFFEE2E2),
+      );
+    }
+  }
+
   Widget _buildItemsTab(Color accent) {
     if (_items.isEmpty) {
       return Center(
@@ -664,10 +696,9 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                   ),
                   IconButton(
                     icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 20),
-                    onPressed: () async {
-                      await MyLiveWorkService.deleteBusinessItem(widget.businessCard.id, item.id);
-                      _loadData();
-                    },
+                    onPressed: () => _deleteEntry(
+                      () => MyLiveWorkService.deleteBusinessItem(widget.businessCard.id, item.id),
+                    ),
                   ),
                 ],
               ),
@@ -728,10 +759,9 @@ class _BusinessManageScreenState extends State<BusinessManageScreen>
                   ),
                   IconButton(
                     icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 20),
-                    onPressed: () async {
-                      await MyLiveWorkService.deleteBusinessPost(widget.businessCard.id, post.id);
-                      _loadData();
-                    },
+                    onPressed: () => _deleteEntry(
+                      () => MyLiveWorkService.deleteBusinessPost(widget.businessCard.id, post.id),
+                    ),
                   ),
                 ],
               ),

@@ -375,18 +375,61 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
 
-    // Verify map API sent auth header and displays both cards under YOU
+    // Verify map API sent auth header and displays YOU pin without auto-opening cards modal
     expect(mockHttp.requestedUrls.any((u) => u.path.endsWith('/map/cards')), isTrue);
     expect(mockHttp.authHeaders.first, equals('Bearer mock-token'));
 
     expect(find.text('02'), findsOneWidget);
     expect(find.text('YOU (2)'), findsOneWidget);
     expect(find.text('2 cards available nearby'), findsOneWidget);
+    expect(find.text('YOU (2 cards)'), findsNothing);
+    expect(find.text('Driver'), findsNothing);
+    expect(find.text('Web Developer'), findsNothing);
+
+    // Zooming in, zooming out, and panning the map should NOT open the cards modal
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('YOU (2)'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.remove));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('YOU (2)'), findsOneWidget);
+    await tester.timedDragFrom(
+      const Offset(100, 350),
+      const Offset(30, 20),
+      const Duration(milliseconds: 600),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('YOU (2)'), findsOneWidget);
+    expect(find.text('YOU (2 cards)'), findsNothing);
+
+    // Modal opens ONLY when clicking the user pin icon
+    await tester.tap(find.text('YOU (2)'));
+    await tester.pump(const Duration(milliseconds: 200));
+
     expect(find.text('YOU (2 cards)'), findsOneWidget);
     expect(find.text('Driver'), findsOneWidget);
     expect(find.text('Web Developer'), findsOneWidget);
 
-    // Tap View on the second card ("Web Developer")
+    // Closing the modal and zooming out again keeps the modal closed
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('YOU (2 cards)'), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.remove));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.timedDragFrom(
+      const Offset(140, 380),
+      const Offset(-20, -15),
+      const Duration(milliseconds: 600),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('YOU (2 cards)'), findsNothing);
+
+    // Click user pin again and tap View on the second card ("Web Developer")
+    await tester.tap(find.text('YOU (2)'));
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.text('View').at(1));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -401,8 +444,10 @@ void main() {
       isFalse,
     );
 
-    // Full details + Service Provider profile loaded on CardDetailScreen
+    // Full details + Service Provider profile + "Live" whereabouts badge loaded on CardDetailScreen
     expect(find.byType(CardDetailScreen), findsOneWidget);
+    expect(find.text('Live'), findsOneWidget);
+    expect(find.text('Live 30s Sync'), findsNothing);
     expect(find.text('Full-stack Flutter and Laravel work available immediately.'), findsWidgets);
     expect(find.text('Service Provider'), findsOneWidget);
     expect(find.text('JAISON PETER'), findsOneWidget);

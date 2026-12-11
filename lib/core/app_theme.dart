@@ -21,17 +21,6 @@ ThemeMode themeModeFromString(String mode) {
   }
 }
 
-String themeModeToString(ThemeMode mode) {
-  switch (mode) {
-    case ThemeMode.light:
-      return 'Light';
-    case ThemeMode.dark:
-      return 'Dark';
-    case ThemeMode.system:
-      return 'System';
-  }
-}
-
 int themeModeToInt(String mode) {
   switch (mode.trim().toLowerCase()) {
     case 'light':
@@ -69,16 +58,13 @@ class AppTheme {
   static const Color primaryLight = Color(0xFF094943);
   static const Color backgroundLight = Color(0xFFF7F9F8);
   static const Color surfaceLight = Colors.white;
-  static const Color surfaceElevatedLight = Colors.white;
   static const Color textPrimaryLight = Color(0xFF0F172A);
   static const Color textSecondaryLight = Color(0xFF64748B);
   static const Color borderLight = Color(0xFFE2E8F0);
   static const Color dividerLight = Color(0xFFF1F5F9);
-  static const Color cardSubtleLight = Color(0xFFF8FAFC);
 
   // Dark Mode Color Palette
   static const Color primaryDark = Color(0xFF0D9488);
-  static const Color primaryDarkHeader = Color(0xFF094943);
   static const Color backgroundDark = Color(0xFF0F172A); // Slate 900
   static const Color surfaceDark = Color(0xFF1E293B); // Slate 800
   static const Color surfaceElevatedDark = Color(0xFF334155); // Slate 700
@@ -86,7 +72,6 @@ class AppTheme {
   static const Color textSecondaryDark = Color(0xFF94A3B8);
   static const Color borderDark = Color(0xFF334155);
   static const Color dividerDark = Color(0xFF334155);
-  static const Color cardSubtleDark = Color(0xFF1E293B);
 
   static bool isDark(BuildContext context) {
     return Theme.of(context).brightness == Brightness.dark;
@@ -94,7 +79,6 @@ class AppTheme {
 
   static Color background(BuildContext context) => isDark(context) ? backgroundDark : backgroundLight;
   static Color surface(BuildContext context) => isDark(context) ? surfaceDark : surfaceLight;
-  static Color surfaceElevated(BuildContext context) => isDark(context) ? surfaceElevatedDark : surfaceElevatedLight;
   static Color textPrimary(BuildContext context) => isDark(context) ? textPrimaryDark : textPrimaryLight;
   static Color textSecondary(BuildContext context) => isDark(context) ? textSecondaryDark : textSecondaryLight;
   static Color border(BuildContext context) => isDark(context) ? borderDark : borderLight;

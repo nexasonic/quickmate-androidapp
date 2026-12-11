@@ -5,6 +5,7 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'core/app_language.dart';
 import 'core/app_theme.dart';
 import 'core/storage_service.dart';
+import 'services/ads_service.dart';
 import 'services/background_location_service.dart';
 import 'services/chat_notification_service.dart';
 import 'splash_screen.dart';
@@ -21,6 +22,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   _configureAndroidPhotoPicker();
   await StorageService.init();
+  await AdsService.init();
   initTheme();
   AppLanguage.initLanguage();
 

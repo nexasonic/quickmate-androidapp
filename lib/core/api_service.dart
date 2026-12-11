@@ -26,10 +26,13 @@ class ApiResponse {
       errorCode == 'SUBSCRIPTION_LIMIT_REACHED';
 
   factory ApiResponse.fromJson(Map<String, dynamic> json, int statusCode) {
-    String msg = json['message'] ?? '';
+    final bool isSuccess = json['success'] ?? (statusCode >= 200 && statusCode < 300);
+    final String? errorCode = json['error_code']?.toString();
+    final String? messageKey = json['message_key']?.toString();
+
+    final List<String> errMsgs = [];
     if (json['errors'] != null && json['errors'] is Map) {
       final Map errorsMap = json['errors'];
-      final List<String> errMsgs = [];
       errorsMap.forEach((key, val) {
         if (val is List && val.isNotEmpty) {
           errMsgs.add(val.first.toString());
@@ -37,22 +40,24 @@ class ApiResponse {
           errMsgs.add(val.toString());
         }
       });
-      if (errMsgs.isNotEmpty) {
-        msg = errMsgs.join(' ');
-      }
     }
 
+    final String resolvedMsg = AppLanguage.resolveApiMessage(
+      message: json['message']?.toString(),
+      errorCode: errorCode,
+      messageKey: messageKey,
+      fieldErrors: errMsgs,
+      success: isSuccess,
+      statusCode: statusCode,
+    );
+
     return ApiResponse(
-      success: json['success'] ?? (statusCode >= 200 && statusCode < 300),
-      message: msg.isNotEmpty
-          ? msg
-          : (statusCode >= 200 && statusCode < 300
-              ? AppLanguage.trCode('success')
-              : AppLanguage.trCode('request_failed_code', params: {'code': '$statusCode'})),
+      success: isSuccess,
+      message: resolvedMsg,
       data: json['data'],
       meta: json['meta'] is Map<String, dynamic> ? json['meta'] as Map<String, dynamic> : null,
       statusCode: statusCode,
-      errorCode: json['error_code']?.toString(),
+      errorCode: errorCode,
     );
   }
 }

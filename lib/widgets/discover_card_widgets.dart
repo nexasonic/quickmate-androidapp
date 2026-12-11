@@ -96,67 +96,54 @@ class DiscoverLiveWorkCard extends StatelessWidget {
               Positioned(
                 top: 8,
                 left: 8,
+                right: 8,
                 child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: isOnline
-                            ? const Color(0xFF10B981)
-                            : const Color(0xFF334155).withValues(alpha: 0.9),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: isOnline
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFF334155).withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            isOnline ? context.tr('online') : item.getTrFormattedLastSeen(context),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                isOnline ? context.tr('online') : item.getTrFormattedLastSeen(context),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                    if (item.isUrgent) ...[
-                      const SizedBox(width: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEF4444),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          context.tr('urgent_upper'),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 8,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
+                    const SizedBox(width: 6),
+                    _BookmarkHeartButton(
+                      isFavorite: item.isFavorite,
+                      onTap: onBookmarkTap,
+                    ),
                   ],
-                ),
-              ),
-              Positioned(
-                top: 8,
-                right: 8,
-                child: _BookmarkHeartButton(
-                  isFavorite: item.isFavorite,
-                  onTap: onBookmarkTap,
                 ),
               ),
             ],
@@ -168,164 +155,170 @@ class DiscoverLiveWorkCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
+                  Flexible(
+                    child: SingleChildScrollView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Flexible(
-                            child: Text(
-                              userName.toUpperCase(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w900,
-                                fontSize: 11.5,
-                                color: AppTheme.textPrimary(context),
-                                letterSpacing: 0.3,
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  userName.toUpperCase(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 11.5,
+                                    color: AppTheme.textPrimary(context),
+                                    letterSpacing: 0.3,
+                                  ),
+                                ),
                               ),
-                            ),
+                              if (item.user?.isVerified == true) ...[
+                                const SizedBox(width: 4),
+                                const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 13),
+                              ],
+                            ],
                           ),
-                          if (item.user?.isVerified == true) ...[
-                            const SizedBox(width: 4),
-                            const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 13),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          const Icon(Icons.star_rounded, size: 12, color: Color(0xFFFFB800)),
-                          const SizedBox(width: 2),
-                          Text(
-                            item.rating.toStringAsFixed(1),
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 10,
-                              color: AppTheme.textPrimary(context),
-                            ),
-                          ),
-                          Text(
-                            ' (${item.reviewsCount})',
-                            style: TextStyle(
-                              fontSize: 9,
-                              color: AppTheme.textSecondary(context),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              '• ${item.workType ?? item.category?.trName(context) ?? context.tr('driving')}',
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                color: AppTheme.textSecondary(context),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                        decoration: BoxDecoration(
-                          color: AppTheme.isDark(context)
-                              ? const Color(0xFF134E4A)
-                              : const Color(0xFFE6F4F1),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: AppTheme.isDark(context)
-                                ? const Color(0xFF115E59)
-                                : const Color(0xFFC7F3E2),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.bolt_rounded,
-                              size: 11,
-                              color: AppTheme.isDark(context)
-                                  ? const Color(0xFF2DD4BF)
-                                  : primaryDark,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                item.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              const Icon(Icons.star_rounded, size: 12, color: Color(0xFFFFB800)),
+                              const SizedBox(width: 2),
+                              Text(
+                                item.rating.toStringAsFixed(1),
                                 style: TextStyle(
-                                  fontSize: 9.5,
                                   fontWeight: FontWeight.bold,
+                                  fontSize: 10,
+                                  color: AppTheme.textPrimary(context),
+                                ),
+                              ),
+                              Text(
+                                ' (${item.reviewsCount})',
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  color: AppTheme.textSecondary(context),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  '• ${item.workType ?? item.category?.trName(context) ?? context.tr('driving')}',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    color: AppTheme.textSecondary(context),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                            decoration: BoxDecoration(
+                              color: AppTheme.isDark(context)
+                                  ? const Color(0xFF134E4A)
+                                  : const Color(0xFFE6F4F1),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: AppTheme.isDark(context)
+                                    ? const Color(0xFF115E59)
+                                    : const Color(0xFFC7F3E2),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.bolt_rounded,
+                                  size: 11,
                                   color: AppTheme.isDark(context)
                                       ? const Color(0xFF2DD4BF)
                                       : primaryDark,
                                 ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(Icons.access_time_rounded, size: 10, color: AppTheme.textSecondary(context)),
-                          const SizedBox(width: 3),
-                          Text(
-                            item.getTrFormattedTimeAgo(context),
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.textSecondary(context),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    item.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppTheme.isDark(context)
+                                          ? const Color(0xFF2DD4BF)
+                                          : primaryDark,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          if (item.experienceYears != null && item.experienceYears! > 0) ...[
-                            Text(
-                              ' • ${item.experienceYears} ${context.tr('yr_exp')}',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.textSecondary(context),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(Icons.access_time_rounded, size: 10, color: AppTheme.textSecondary(context)),
+                              const SizedBox(width: 3),
+                              Text(
+                                item.getTrFormattedTimeAgo(context),
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.textSecondary(context),
+                                ),
                               ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.location_on_outlined,
-                            size: 11,
-                            color: AppTheme.isDark(context)
-                                ? const Color(0xFF2DD4BF)
-                                : const Color(0xFF094943),
+                              if (item.experienceYears != null && item.experienceYears! > 0) ...[
+                                Text(
+                                  ' • ${item.experienceYears} ${context.tr('yr_exp')}',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.textSecondary(context),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                          const SizedBox(width: 3),
-                          Expanded(
-                            child: Text(
-                              item.getTrLocationSummary(
-                                context,
-                                PresenceService.currentLatitude,
-                                PresenceService.currentLongitude,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 9,
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.location_on_outlined,
+                                size: 11,
                                 color: AppTheme.isDark(context)
                                     ? const Color(0xFF2DD4BF)
                                     : const Color(0xFF094943),
-                                fontWeight: FontWeight.w700,
                               ),
-                            ),
+                              const SizedBox(width: 3),
+                              Expanded(
+                                child: Text(
+                                  item.getTrLocationSummary(
+                                    context,
+                                    PresenceService.currentLatitude,
+                                    PresenceService.currentLongitude,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    color: AppTheme.isDark(context)
+                                        ? const Color(0xFF2DD4BF)
+                                        : const Color(0xFF094943),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
+                  const SizedBox(height: 4),
                   _PricePillBadge(
                     label: item.getTrFormattedPrice(context),
                     isNegotiable: item.price == null || item.price == 0,
@@ -340,7 +333,7 @@ class DiscoverLiveWorkCard extends StatelessWidget {
   }
 }
 
-/// 2. Service Card (Full-width structured row card, Orange #e8441a)
+/// 2. Service Card (Full-width top-banner card, Orange #e8441a)
 class DiscoverServiceCard extends StatelessWidget {
   final LiveWorkCardModel item;
   final VoidCallback onBookmarkTap;
@@ -356,209 +349,247 @@ class DiscoverServiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const accent = Color(0xFFE8441A);
+    final isDark = AppTheme.isDark(context);
     final image = item.thumbnailUrl ?? (item.images.isNotEmpty ? item.images.first : null);
     final providerName = item.user?.name ?? context.tr('service_provider');
+    final displayRating = item.reviewsCount > 0 ? item.rating : 0.0;
 
-    return Container(
-      decoration: _cardBoxDecoration(context),
-      child: Column(
+    return _UniformHeightCardShell(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Stack(
             children: [
-              // Left Photo with Active, Photos count, Overlaid Price
-              SizedBox(
-                width: 118,
-                height: 132,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _CardNetworkBanner(
-                      imageUrl: image,
-                      height: 132,
-                      fallbackIcon: Icons.build_rounded,
-                      borderRadius: const BorderRadius.only(topLeft: Radius.circular(20)),
-                    ),
-                    Positioned(
-                      top: 8,
-                      left: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10B981),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          context.tr('active'),
-                          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+              _CardNetworkBanner(
+                imageUrl: image,
+                height: 110,
+                fallbackIcon: Icons.handyman_rounded,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                showBottomScrim: true,
+                fallbackIconColor: isDark ? const Color(0xFFFB923C) : accent,
+                fallbackGradientColors: isDark
+                    ? const [Color(0xFF431407), Color(0xFF7C2D12)]
+                    : const [Color(0xFFFFF7ED), Color(0xFFFED7AA)],
+              ),
+              Positioned(
+                top: 9,
+                left: 9,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10B981),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
                         ),
                       ),
-                    ),
-                    Positioned(
-                      bottom: 8,
-                      left: 8,
-                      right: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.94),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          item.getTrFormattedPrice(context),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: accent,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w900,
+                      const SizedBox(width: 4),
+                      Text(
+                        context.tr('active'),
+                        style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 9,
+                right: 9,
+                child: _BookmarkHeartButton(
+                  isFavorite: item.isFavorite,
+                  onTap: onBookmarkTap,
+                ),
+              ),
+              Positioned(
+                bottom: 9,
+                left: 9,
+                right: 9,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    if (item.category != null)
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF0EC).withValues(alpha: 0.95),
+                            borderRadius: BorderRadius.circular(8),
                           ),
+                          child: Text(
+                            item.category!.trName(context),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: accent,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      const SizedBox.shrink(),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF0F172A).withValues(alpha: 0.92)
+                            : Colors.white.withValues(alpha: 0.96),
+                        borderRadius: BorderRadius.circular(9),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.14),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Text(
+                        item.getTrFormattedPrice(context),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isDark ? const Color(0xFFFB923C) : accent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              item.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.textPrimary(context),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          _BookmarkHeartButton(
-                            isFavorite: item.isFavorite,
-                            onTap: onBookmarkTap,
-                            size: 15,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      Row(
-                        children: [
-                          UserAvatar(imageUrl: item.user?.avatarUrl, radius: 10, fallbackIconSize: 11),
-                          const SizedBox(width: 5),
-                          Flexible(
-                            child: Text(
-                              providerName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: AppTheme.textSecondary(context),
-                              ),
-                            ),
-                          ),
-                          if (item.user?.isVerified == true) ...[
-                            const SizedBox(width: 3),
-                            const Icon(Icons.verified_rounded, size: 13, color: Color(0xFF2563EB)),
-                          ],
-                          const SizedBox(width: 6),
-                          const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF59E0B)),
-                          Text(
-                            ' ${item.rating.toStringAsFixed(1)} (${item.reviewsCount})',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.textPrimary(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 7),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 5,
-                        children: [
-                          if (item.category != null)
-                            _MetaTagPill(
-                              label: item.category!.trName(context),
-                              bgColor: const Color(0xFFFEF0EC),
-                              textColor: accent,
-                            ),
-                          if (item.availableDays != null && item.availableDays!.isNotEmpty)
-                            _MetaTagPill(
-                              icon: Icons.calendar_today_rounded,
-                              label: item.availableDays!,
-                              bgColor: const Color(0xFFFFF7ED),
-                              textColor: const Color(0xFFC2410C),
-                            ),
-                          if (item.availableTiming != null && item.availableTiming!.isNotEmpty)
-                            _MetaTagPill(
-                              icon: Icons.schedule_rounded,
-                              label: item.availableTiming!,
-                              bgColor: AppTheme.subtleBackground(context),
-                              textColor: AppTheme.textSecondary(context),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          const Icon(Icons.location_on_outlined, size: 12, color: accent),
-                          const SizedBox(width: 3),
-                          Expanded(
-                            child: Text(
-                              item.getTrLocationSummary(
-                                context,
-                                PresenceService.currentLatitude,
-                                PresenceService.currentLongitude,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.textSecondary(context),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (item.description != null && item.description!.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          item.description!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: AppTheme.textSecondary(context)),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
             ],
           ),
-          _CardActionFooter(
-            updatedText: item.getTrFormattedTimeAgo(context),
-            viewsCount: item.viewsCount,
-            accent: accent,
-            allowMessages: item.user?.allowMessages ?? true,
-            onChatTap: onChatTap,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 11, 14, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.textPrimary(context),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    UserAvatar(imageUrl: item.user?.avatarUrl, radius: 10, fallbackIconSize: 11),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        providerName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.textSecondary(context),
+                        ),
+                      ),
+                    ),
+                    if (item.user?.isVerified == true) ...[
+                      const SizedBox(width: 3),
+                      const Icon(Icons.verified_rounded, size: 13, color: Color(0xFF2563EB)),
+                    ],
+                    const SizedBox(width: 6),
+                    const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF59E0B)),
+                    Text(
+                      ' ${displayRating.toStringAsFixed(1)} (${item.reviewsCount})',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.textPrimary(context),
+                      ),
+                    ),
+                  ],
+                ),
+                if ((item.availableDays != null && item.availableDays!.isNotEmpty) ||
+                    (item.availableTiming != null && item.availableTiming!.isNotEmpty)) ...[
+                  const SizedBox(height: 7),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 5,
+                    children: [
+                      if (item.availableDays != null && item.availableDays!.isNotEmpty)
+                        _MetaTagPill(
+                          icon: Icons.calendar_today_rounded,
+                          label: item.availableDays!,
+                          bgColor: const Color(0xFFFFF7ED),
+                          textColor: const Color(0xFFC2410C),
+                        ),
+                      if (item.availableTiming != null && item.availableTiming!.isNotEmpty)
+                        _MetaTagPill(
+                          icon: Icons.schedule_rounded,
+                          label: item.availableTiming!,
+                          bgColor: AppTheme.subtleBackground(context),
+                          textColor: AppTheme.textSecondary(context),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.location_on_outlined, size: 12, color: accent),
+                    const SizedBox(width: 3),
+                    Expanded(
+                      child: Text(
+                        item.getTrLocationSummary(
+                          context,
+                          PresenceService.currentLatitude,
+                          PresenceService.currentLongitude,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textSecondary(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (item.description != null && item.description!.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    item.description!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: AppTheme.textSecondary(context)),
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
+      ),
+      footer: _CardActionFooter(
+        updatedText: item.getTrFormattedTimeAgo(context),
+        viewsCount: item.viewsCount,
+        accent: accent,
+        allowMessages: item.user?.allowMessages ?? true,
+        onChatTap: onChatTap,
       ),
     );
   }
 }
 
-/// 3. Transport Card (Full-width horizontal spec card, Cyan #0891b2)
+/// 3. Transport Card (Full-width top-banner mobility card, Cyan #0891b2)
 class DiscoverTransportCard extends StatelessWidget {
   final LiveWorkCardModel item;
   final VoidCallback onBookmarkTap;
@@ -574,178 +605,275 @@ class DiscoverTransportCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const accent = Color(0xFF0891B2);
+    final isDark = AppTheme.isDark(context);
     final isCargo = item.isTransportCargo;
+    final badgeColor = isCargo ? const Color(0xFFD97706) : accent;
     final image = item.thumbnailUrl ?? (item.images.isNotEmpty ? item.images.first : null);
     final vehicle = item.displayVehicleLabel;
+    final rawOwnerName = item.user?.name.trim() ?? '';
+    final ownerName = rawOwnerName.isNotEmpty ? rawOwnerName : context.tr('vehicle_owner');
+    final displayRating = item.reviewsCount > 0 ? item.rating : 0.0;
+    final typeLabel = (item.transportTypeLabel != null && AppLanguage.currentCode == 'en')
+        ? item.transportTypeLabel!
+        : (isCargo ? context.tr('cargo') : context.tr('passenger'));
 
-    return Container(
-      decoration: _cardBoxDecoration(context),
-      child: Column(
+    return _UniformHeightCardShell(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Stack(
             children: [
-              SizedBox(
-                width: 118,
-                height: 134,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _CardNetworkBanner(
-                      imageUrl: image,
-                      height: 134,
-                      fallbackIcon: isCargo ? Icons.local_shipping_rounded : Icons.directions_car_rounded,
-                      borderRadius: const BorderRadius.only(topLeft: Radius.circular(20)),
-                    ),
-                    Positioned(
-                      top: 8,
-                      left: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: isCargo ? const Color(0xFFD97706) : accent,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          (item.transportTypeLabel != null && AppLanguage.currentCode == 'en')
-                              ? item.transportTypeLabel!
-                              : (isCargo ? context.tr('cargo') : context.tr('passenger')),
-                          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
-                        ),
+              _CardNetworkBanner(
+                imageUrl: image,
+                height: 114,
+                fallbackIcon: isCargo ? Icons.local_shipping_rounded : Icons.directions_car_rounded,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                showBottomScrim: true,
+                fallbackIconColor: isDark && !isCargo ? const Color(0xFF22D3EE) : badgeColor,
+                fallbackGradientColors: isDark
+                    ? (isCargo
+                        ? const [Color(0xFF451A03), Color(0xFF78350F)]
+                        : const [Color(0xFF083344), Color(0xFF164E63)])
+                    : (isCargo
+                        ? const [Color(0xFFFFFBEB), Color(0xFFFEF3C7)]
+                        : const [Color(0xFFECFEFF), Color(0xFFCFFAFE)]),
+              ),
+              Positioned(
+                top: 9,
+                left: 9,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: badgeColor,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.16),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1),
                       ),
-                    ),
-                    Positioned(
-                      bottom: 8,
-                      left: 8,
-                      right: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isCargo ? Icons.local_shipping_rounded : Icons.directions_car_rounded,
+                        size: 11,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        typeLabel,
+                        style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 9,
+                right: 9,
+                child: _BookmarkHeartButton(
+                  isFavorite: item.isFavorite,
+                  onTap: onBookmarkTap,
+                ),
+              ),
+              Positioned(
+                bottom: 9,
+                left: 9,
+                right: 9,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    if (item.useLiveLocation)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.94),
+                          color: const Color(0xFF10B981).withValues(alpha: 0.94),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Text(
-                          item.getTrFormattedPrice(context),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: accent,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w900,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.my_location_rounded, size: 10, color: Colors.white),
+                            const SizedBox(width: 4),
+                            Text(
+                              context.tr('live_gps_prefix'),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      const SizedBox.shrink(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF0F172A).withValues(alpha: 0.92)
+                            : Colors.white.withValues(alpha: 0.96),
+                        borderRadius: BorderRadius.circular(9),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.14),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
                           ),
+                        ],
+                      ),
+                      child: Text(
+                        item.getTrFormattedPrice(context),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isCargo
+                              ? const Color(0xFFD97706)
+                              : (isDark ? const Color(0xFF22D3EE) : accent),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              item.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.textPrimary(context),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          _BookmarkHeartButton(
-                            isFavorite: item.isFavorite,
-                            onTap: onBookmarkTap,
-                            size: 15,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 5,
-                        children: [
-                          if (vehicle.isNotEmpty)
-                            _MetaTagPill(
-                              icon: Icons.directions_bus_outlined,
-                              label: vehicle,
-                              bgColor: const Color(0xFFECFEFF),
-                              textColor: const Color(0xFF0E7490),
-                            ),
-                          _MetaTagPill(
-                            icon: isCargo ? Icons.inventory_2_outlined : Icons.airline_seat_recline_normal_rounded,
-                            label: item.getTrDisplayCapacity(context),
-                            bgColor: isCargo ? const Color(0xFFFFFBEB) : const Color(0xFFE0F2FE),
-                            textColor: isCargo ? const Color(0xFFB45309) : const Color(0xFF0369A1),
-                          ),
-                          if (item.category != null)
-                            _MetaTagPill(
-                              label: item.category!.trName(context),
-                              bgColor: AppTheme.subtleBackground(context),
-                              textColor: AppTheme.textSecondary(context),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Icon(
-                            item.useLiveLocation ? Icons.my_location_rounded : Icons.location_on_outlined,
-                            size: 12,
-                            color: item.useLiveLocation ? const Color(0xFF10B981) : accent,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              item.useLiveLocation
-                                  ? '${context.tr('live_gps_prefix')} • ${item.getTrLocationSummary(context, PresenceService.currentLatitude, PresenceService.currentLongitude)}'
-                                  : item.getTrLocationSummary(context, PresenceService.currentLatitude, PresenceService.currentLongitude),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.textSecondary(context),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (item.features.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 4,
-                          runSpacing: 4,
-                          children: item.features.take(3).map((f) => _SmallChipTag(label: f)).toList(),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
             ],
           ),
-          _CardActionFooter(
-            updatedText: item.getTrFormattedTimeAgo(context),
-            viewsCount: item.viewsCount,
-            accent: accent,
-            allowMessages: item.user?.allowMessages ?? true,
-            onChatTap: onChatTap,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 11, 14, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.textPrimary(context),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _MetaTagPill(
+                      icon: isCargo ? Icons.inventory_2_outlined : Icons.airline_seat_recline_normal_rounded,
+                      label: item.getTrDisplayCapacity(context),
+                      bgColor: isCargo ? const Color(0xFFFFFBEB) : const Color(0xFFE0F2FE),
+                      textColor: isCargo ? const Color(0xFFB45309) : const Color(0xFF0369A1),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    UserAvatar(
+                      imageUrl: item.user?.avatarUrl,
+                      radius: 10,
+                      fallbackIconSize: 11,
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        ownerName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.textSecondary(context),
+                        ),
+                      ),
+                    ),
+                    if (item.user?.isVerified == true) ...[
+                      const SizedBox(width: 3),
+                      const Icon(Icons.verified_rounded, size: 13, color: Color(0xFF2563EB)),
+                    ],
+                    const SizedBox(width: 6),
+                    const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF59E0B)),
+                    Text(
+                      ' ${displayRating.toStringAsFixed(1)} (${item.reviewsCount})',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.textPrimary(context),
+                      ),
+                    ),
+                  ],
+                ),
+                if (vehicle.isNotEmpty || item.category != null || item.features.isNotEmpty) ...[
+                  const SizedBox(height: 7),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 5,
+                    children: [
+                      if (vehicle.isNotEmpty)
+                        _MetaTagPill(
+                          icon: Icons.directions_bus_outlined,
+                          label: vehicle,
+                          bgColor: const Color(0xFFECFEFF),
+                          textColor: const Color(0xFF0E7490),
+                        ),
+                      if (item.category != null)
+                        _MetaTagPill(
+                          label: item.category!.trName(context),
+                          bgColor: AppTheme.subtleBackground(context),
+                          textColor: AppTheme.textSecondary(context),
+                        ),
+                      ...item.features.take(3).map((f) => _SmallChipTag(label: f)),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(
+                      item.useLiveLocation ? Icons.my_location_rounded : Icons.location_on_outlined,
+                      size: 12,
+                      color: item.useLiveLocation ? const Color(0xFF10B981) : accent,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        item.useLiveLocation
+                            ? '${context.tr('live_gps_prefix')} • ${item.getTrLocationSummary(context, PresenceService.currentLatitude, PresenceService.currentLongitude)}'
+                            : item.getTrLocationSummary(context, PresenceService.currentLatitude, PresenceService.currentLongitude),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textSecondary(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
+      ),
+      footer: _CardActionFooter(
+        updatedText: item.getTrFormattedTimeAgo(context),
+        viewsCount: item.viewsCount,
+        accent: accent,
+        allowMessages: item.user?.allowMessages ?? true,
+        onChatTap: onChatTap,
       ),
     );
   }
 }
 
-/// 4. Job Card (Full-width structured card, Blue #2563eb)
+/// 4. Job Card (Full-width top-banner recruitment card, Blue #2563eb)
 class DiscoverJobCard extends StatelessWidget {
   final LiveWorkCardModel item;
   final VoidCallback onBookmarkTap;
@@ -761,74 +889,107 @@ class DiscoverJobCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const accent = Color(0xFF2563EB);
+    final isDark = AppTheme.isDark(context);
+    final image = item.thumbnailUrl ?? (item.images.isNotEmpty ? item.images.first : null);
     final employerName = item.user?.name ?? context.tr('employer_label');
 
-    return Container(
-      decoration: _cardBoxDecoration(context),
-      child: Column(
+    return _UniformHeightCardShell(
+      body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Stack(
+            children: [
+              _CardNetworkBanner(
+                imageUrl: image,
+                height: 98,
+                fallbackIcon: Icons.business_center_rounded,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                showBottomScrim: true,
+                fallbackIconColor: isDark ? const Color(0xFF60A5FA) : accent,
+                fallbackGradientColors: isDark
+                    ? const [Color(0xFF172554), Color(0xFF1E3A8A)]
+                    : const [Color(0xFFEFF6FF), Color(0xFFDBEAFE)],
+              ),
+              Positioned(
+                top: 9,
+                left: 9,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: accent,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        item.getTrJobTypeDisplay(context),
+                        style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    if (item.isRemote) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF059669),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          context.tr('remote'),
+                          style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Positioned(
+                top: 9,
+                right: 9,
+                child: _BookmarkHeartButton(
+                  isFavorite: item.isFavorite,
+                  onTap: onBookmarkTap,
+                ),
+              ),
+              Positioned(
+                bottom: 9,
+                left: 9,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? const Color(0xFF064E3B).withValues(alpha: 0.94)
+                        : const Color(0xFFF0FDF4).withValues(alpha: 0.97),
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: const Color(0xFFBBF7D0)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.payments_outlined, size: 12, color: Color(0xFF059669)),
+                      const SizedBox(width: 5),
+                      Text(
+                        item.getTrFormattedPrice(context),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          color: isDark ? const Color(0xFF86EFAC) : const Color(0xFF047857),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            padding: const EdgeInsets.fromLTRB(14, 11, 14, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    UserAvatar(imageUrl: item.user?.avatarUrl, radius: 18, fallbackIconSize: 18),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  employerName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppTheme.textPrimary(context),
-                                  ),
-                                ),
-                              ),
-                              if (item.user?.isVerified == true) ...[
-                                const SizedBox(width: 4),
-                                const Icon(Icons.verified_rounded, size: 14, color: accent),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Row(
-                            children: [
-                              _MetaTagPill(
-                                label: item.getTrJobTypeDisplay(context),
-                                bgColor: const Color(0xFFEFF6FF),
-                                textColor: accent,
-                              ),
-                              if (item.isRemote) ...[
-                                const SizedBox(width: 6),
-                                _MetaTagPill(
-                                  label: context.tr('remote'),
-                                  bgColor: const Color(0xFFECFDF5),
-                                  textColor: const Color(0xFF047857),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    _BookmarkHeartButton(
-                      isFavorite: item.isFavorite,
-                      onTap: onBookmarkTap,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
                 Text(
                   item.title,
                   maxLines: 2,
@@ -839,62 +1000,69 @@ class DiscoverJobCard extends StatelessWidget {
                     color: AppTheme.textPrimary(context),
                   ),
                 ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppTheme.isDark(context)
-                        ? const Color(0xFF064E3B).withValues(alpha: 0.4)
-                        : const Color(0xFFF0FDF4),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: const Color(0xFFBBF7D0),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.payments_outlined, size: 14, color: Color(0xFF059669)),
-                      const SizedBox(width: 6),
-                      Text(
-                        item.getTrFormattedPrice(context),
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF047857),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                const SizedBox(height: 6),
+                Row(
                   children: [
+                    UserAvatar(imageUrl: item.user?.avatarUrl, radius: 11, fallbackIconSize: 12),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              employerName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.textSecondary(context),
+                              ),
+                            ),
+                          ),
+                          if (item.user?.isVerified == true) ...[
+                            const SizedBox(width: 4),
+                            const Icon(Icons.verified_rounded, size: 13, color: accent),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     _MetaTagPill(
                       icon: Icons.people_outline_rounded,
                       label: '${item.vacancies ?? 1} ${(item.vacancies ?? 1) > 1 ? context.tr('openings_plural') : context.tr('opening_singular')}',
-                      bgColor: AppTheme.subtleBackground(context),
-                      textColor: AppTheme.textPrimary(context),
+                      bgColor: const Color(0xFFEFF6FF),
+                      textColor: accent,
                     ),
-                    if (item.experienceRequired != null && item.experienceRequired!.isNotEmpty)
-                      _MetaTagPill(
-                        icon: Icons.work_history_outlined,
-                        label: item.experienceRequired!,
-                        bgColor: AppTheme.subtleBackground(context),
-                        textColor: AppTheme.textSecondary(context),
-                      ),
-                    if (item.educationRequired != null && item.educationRequired!.isNotEmpty)
-                      _MetaTagPill(
-                        icon: Icons.school_outlined,
-                        label: item.educationRequired!,
-                        bgColor: AppTheme.subtleBackground(context),
-                        textColor: AppTheme.textSecondary(context),
-                      ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                if ((item.experienceRequired != null && item.experienceRequired!.isNotEmpty) ||
+                    (item.educationRequired != null && item.educationRequired!.isNotEmpty) ||
+                    item.skillsRequired.isNotEmpty) ...[
+                  const SizedBox(height: 7),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 5,
+                    children: [
+                      if (item.experienceRequired != null && item.experienceRequired!.isNotEmpty)
+                        _MetaTagPill(
+                          icon: Icons.work_history_outlined,
+                          label: item.experienceRequired!,
+                          bgColor: AppTheme.subtleBackground(context),
+                          textColor: AppTheme.textSecondary(context),
+                        ),
+                      if (item.educationRequired != null && item.educationRequired!.isNotEmpty)
+                        _MetaTagPill(
+                          icon: Icons.school_outlined,
+                          label: item.educationRequired!,
+                          bgColor: AppTheme.subtleBackground(context),
+                          textColor: AppTheme.textSecondary(context),
+                        ),
+                      ...item.skillsRequired.take(3).map((s) => _SmallChipTag(label: s)),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     const Icon(Icons.location_on_outlined, size: 12, color: accent),
@@ -913,31 +1081,23 @@ class DiscoverJobCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (item.skillsRequired.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 5,
-                    runSpacing: 5,
-                    children: item.skillsRequired.take(4).map((s) => _SmallChipTag(label: s)).toList(),
-                  ),
-                ],
               ],
             ),
           ),
-          _CardActionFooter(
-            updatedText: item.getTrFormattedTimeAgo(context),
-            viewsCount: item.viewsCount,
-            accent: accent,
-            allowMessages: item.user?.allowMessages ?? true,
-            onChatTap: onChatTap,
-          ),
         ],
+      ),
+      footer: _CardActionFooter(
+        updatedText: item.getTrFormattedTimeAgo(context),
+        viewsCount: item.viewsCount,
+        accent: accent,
+        allowMessages: item.user?.allowMessages ?? true,
+        onChatTap: onChatTap,
       ),
     );
   }
 }
 
-/// 5. Freelancer Card (2-col avatar-first vertical card, Purple #7c3aed)
+/// 5. Freelancer Card (2-col top-banner talent tile, Purple #7c3aed)
 class DiscoverFreelancerCard extends StatelessWidget {
   final LiveWorkCardModel item;
   final VoidCallback onBookmarkTap;
@@ -953,143 +1113,181 @@ class DiscoverFreelancerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const accent = Color(0xFF7C3AED);
+    final isDark = AppTheme.isDark(context);
+    final image = item.thumbnailUrl ?? (item.images.isNotEmpty ? item.images.first : null);
     final name = item.user?.name ?? context.tr('freelancer');
     final skills = item.skills.isNotEmpty ? item.skills : item.tags;
+    final allowMessages = item.user?.allowMessages ?? true;
 
     return Container(
       decoration: _cardBoxDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            height: 4,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(colors: [accent, Color(0xFFA855F7)]),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-            ),
+          Stack(
+            children: [
+              _CardNetworkBanner(
+                imageUrl: image,
+                height: 84,
+                fallbackIcon: Icons.workspace_premium_rounded,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                showBottomScrim: true,
+                fallbackIconColor: isDark ? const Color(0xFFC084FC) : accent,
+                fallbackGradientColors: isDark
+                    ? const [Color(0xFF2E1065), Color(0xFF4C1D95)]
+                    : const [Color(0xFFF5F3FF), Color(0xFFEDE9FE)],
+              ),
+              Positioned(
+                top: 7,
+                left: 7,
+                right: 40,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: accent,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      item.getTrExpertiseLevelDisplay(context),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 7,
+                right: 7,
+                child: _BookmarkHeartButton(
+                  isFavorite: item.isFavorite,
+                  onTap: onBookmarkTap,
+                  size: 14,
+                ),
+              ),
+              Positioned(
+                bottom: 6,
+                left: 7,
+                right: 7,
+                child: Align(
+                  alignment: Alignment.bottomLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF0F172A).withValues(alpha: 0.92)
+                          : const Color(0xFFF5F3FF).withValues(alpha: 0.96),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFDDD6FE)),
+                    ),
+                    child: Text(
+                      item.getTrFormattedPrice(context),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                        color: isDark ? const Color(0xFFC084FC) : accent,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                  Flexible(
+                    child: SingleChildScrollView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          UserAvatar(imageUrl: item.user?.avatarUrl, radius: 18, fallbackIconSize: 18),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
+                          Row(
+                            children: [
+                              UserAvatar(imageUrl: item.user?.avatarUrl, radius: 13, fallbackIconSize: 13),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Flexible(
-                                      child: Text(
-                                        name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppTheme.textPrimary(context),
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w800,
+                                              color: AppTheme.textPrimary(context),
+                                            ),
+                                          ),
                                         ),
-                                      ),
+                                        if (item.user?.isVerified == true) ...[
+                                          const SizedBox(width: 3),
+                                          const Icon(Icons.verified_rounded, size: 11, color: accent),
+                                        ],
+                                      ],
                                     ),
-                                    if (item.user?.isVerified == true) ...[
-                                      const SizedBox(width: 3),
-                                      const Icon(Icons.verified_rounded, size: 12, color: accent),
-                                    ],
+                                    Row(
+                                      children: [
+                                        const Icon(Icons.star_rounded, size: 11, color: Color(0xFFF59E0B)),
+                                        Text(
+                                          ' ${item.rating.toStringAsFixed(1)} (${item.reviewsCount})',
+                                          style: TextStyle(fontSize: 9, color: AppTheme.textSecondary(context)),
+                                        ),
+                                      ],
+                                    ),
                                   ],
                                 ),
-                                Row(
-                                  children: [
-                                    const Icon(Icons.star_rounded, size: 11, color: Color(0xFFF59E0B)),
-                                    Text(
-                                      ' ${item.rating.toStringAsFixed(1)} (${item.reviewsCount})',
-                                      style: TextStyle(fontSize: 9.5, color: AppTheme.textSecondary(context)),
-                                    ),
-                                  ],
-                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            item.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.textPrimary(context),
+                              height: 1.2,
+                            ),
+                          ),
+                          if (item.isRemote || skills.isNotEmpty) ...[
+                            const SizedBox(height: 5),
+                            Wrap(
+                              spacing: 4,
+                              runSpacing: 4,
+                              children: [
+                                if (item.isRemote)
+                                  _MetaTagPill(
+                                    label: context.tr('remote'),
+                                    bgColor: const Color(0xFFEFF6FF),
+                                    textColor: const Color(0xFF2563EB),
+                                    fontSize: 8.5,
+                                  ),
+                                ...skills.take(2).map((s) => _SmallChipTag(label: s, fontSize: 8.5)),
+                                if (skills.length > 2)
+                                  _SmallChipTag(label: '+${skills.length - 2}', fontSize: 8.5),
                               ],
                             ),
-                          ),
-                          _BookmarkHeartButton(
-                            isFavorite: item.isFavorite,
-                            onTap: onBookmarkTap,
-                            size: 14,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF5F3FF),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFDDD6FE)),
-                        ),
-                        child: Text(
-                          item.getTrFormattedPrice(context),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w900,
-                            color: accent,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        item.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.textPrimary(context),
-                          height: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: [
-                          _MetaTagPill(
-                            label: item.getTrExpertiseLevelDisplay(context),
-                            bgColor: const Color(0xFFF5F3FF),
-                            textColor: accent,
-                            fontSize: 9,
-                          ),
-                          if (item.isRemote)
-                            _MetaTagPill(
-                              label: context.tr('remote'),
-                              bgColor: const Color(0xFFEFF6FF),
-                              textColor: const Color(0xFF2563EB),
-                              fontSize: 9,
-                            ),
-                        ],
-                      ),
-                      if (skills.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 4,
-                          runSpacing: 4,
-                          children: [
-                            ...skills.take(2).map((s) => _SmallChipTag(label: s, fontSize: 8.5)),
-                            if (skills.length > 2)
-                              _SmallChipTag(label: '+${skills.length - 2}', fontSize: 8.5),
                           ],
-                        ),
-                      ],
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
+                  const SizedBox(height: 5),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1112,12 +1310,20 @@ class DiscoverFreelancerCard extends StatelessWidget {
                         width: double.infinity,
                         height: 28,
                         child: ElevatedButton.icon(
-                          onPressed: onChatTap,
-                          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 12),
-                          label: Text(context.tr('chat'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                          onPressed: allowMessages ? onChatTap : null,
+                          icon: Icon(
+                            allowMessages ? Icons.chat_bubble_outline_rounded : Icons.comments_disabled_rounded,
+                            size: 12,
+                          ),
+                          label: Text(
+                            allowMessages ? context.tr('chat') : context.tr('messages_off'),
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                          ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: accent,
                             foregroundColor: Colors.white,
+                            disabledBackgroundColor: Colors.grey.shade400,
+                            disabledForegroundColor: Colors.white,
                             elevation: 0,
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1155,9 +1361,8 @@ class DiscoverBusinessCard extends StatelessWidget {
     final image = item.thumbnailUrl ?? (item.images.isNotEmpty ? item.images.first : null);
     final storeName = item.businessName ?? item.title;
 
-    return Container(
-      decoration: _cardBoxDecoration(context),
-      child: Column(
+    return _UniformHeightCardShell(
+      body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Stack(
@@ -1167,6 +1372,11 @@ class DiscoverBusinessCard extends StatelessWidget {
                 height: 118,
                 fallbackIcon: Icons.storefront_rounded,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                showBottomScrim: true,
+                fallbackIconColor: AppTheme.isDark(context) ? const Color(0xFFFBBF24) : accent,
+                fallbackGradientColors: AppTheme.isDark(context)
+                    ? const [Color(0xFF451A03), Color(0xFF78350F)]
+                    : const [Color(0xFFFFFBEB), Color(0xFFFDE68A)],
               ),
               if (item.businessVerified || (item.user?.isVerified ?? false))
                 Positioned(
@@ -1374,16 +1584,58 @@ class DiscoverBusinessCard extends StatelessWidget {
               ],
             ),
           ),
-          _CardActionFooter(
-            updatedText: item.getTrFormattedTimeAgo(context),
-            viewsCount: item.viewsCount,
-            accent: accent,
-            detailsLabel: context.tr('view_store'),
-            allowMessages: item.user?.allowMessages ?? true,
-            onChatTap: onChatTap,
-          ),
         ],
       ),
+      footer: _CardActionFooter(
+        updatedText: item.getTrFormattedTimeAgo(context),
+        viewsCount: item.viewsCount,
+        accent: accent,
+        detailsLabel: context.tr('view_store'),
+        allowMessages: item.user?.allowMessages ?? true,
+        onChatTap: onChatTap,
+      ),
+    );
+  }
+}
+
+/// Wraps structured horizontal cards so they shrink-wrap when height is unbounded
+/// (e.g. Discover vertical list) and stretch to identical height with a pinned
+/// footer when height is bounded (e.g. Home horizontal carousels).
+class _UniformHeightCardShell extends StatelessWidget {
+  final Widget body;
+  final Widget footer;
+
+  const _UniformHeightCardShell({
+    required this.body,
+    required this.footer,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bool fillHeight = constraints.hasBoundedHeight;
+        return Container(
+          height: fillHeight ? constraints.maxHeight : null,
+          decoration: _cardBoxDecoration(context),
+          child: Column(
+            mainAxisSize: fillHeight ? MainAxisSize.max : MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (fillHeight)
+                Expanded(
+                  child: SingleChildScrollView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    child: body,
+                  ),
+                )
+              else
+                body,
+              footer,
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -1408,37 +1660,99 @@ class _CardNetworkBanner extends StatelessWidget {
   final double height;
   final IconData fallbackIcon;
   final BorderRadius borderRadius;
+  final List<Color>? fallbackGradientColors;
+  final Color? fallbackIconColor;
+  final bool showBottomScrim;
 
   const _CardNetworkBanner({
     required this.imageUrl,
     required this.height,
     required this.fallbackIcon,
     required this.borderRadius,
+    this.fallbackGradientColors,
+    this.fallbackIconColor,
+    this.showBottomScrim = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppTheme.isDark(context);
+    final Widget fallback = fallbackGradientColors != null
+        ? Container(
+            height: height,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: fallbackGradientColors!,
+              ),
+            ),
+            child: Center(
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : Colors.white.withValues(alpha: 0.85),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  fallbackIcon,
+                  size: 22,
+                  color: fallbackIconColor ?? AppTheme.textSecondary(context),
+                ),
+              ),
+            ),
+          )
+        : Container(
+            height: height,
+            width: double.infinity,
+            color: AppTheme.subtleBackground(context),
+            child: Icon(fallbackIcon, color: fallbackIconColor ?? AppTheme.textSecondary(context)),
+          );
+
+    final hasImage = imageUrl != null && imageUrl!.isNotEmpty;
+
     return ClipRRect(
       borderRadius: borderRadius,
-      child: imageUrl != null && imageUrl!.isNotEmpty
-          ? Image.network(
-              imageUrl!,
+      child: hasImage
+          ? SizedBox(
               height: height,
               width: double.infinity,
-              fit: BoxFit.cover,
-              cacheWidth: 600,
-              errorBuilder: (_, _, _) => Container(
-                height: height,
-                color: AppTheme.subtleBackground(context),
-                child: Icon(fallbackIcon, color: AppTheme.textSecondary(context)),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.network(
+                    imageUrl!,
+                    height: height,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    cacheWidth: 600,
+                    errorBuilder: (_, _, _) => fallback,
+                  ),
+                  if (showBottomScrim)
+                    IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0.0, 0.55, 1.0],
+                            colors: [
+                              Colors.black.withValues(alpha: 0.12),
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.28),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             )
-          : Container(
-              height: height,
-              width: double.infinity,
-              color: AppTheme.subtleBackground(context),
-              child: Icon(fallbackIcon, color: AppTheme.textSecondary(context)),
-            ),
+          : fallback,
     );
   }
 }
@@ -1457,6 +1771,7 @@ class _BookmarkHeartButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(6),
@@ -1662,6 +1977,7 @@ class _CardActionFooter extends StatelessWidget {
           if (allowMessages) ...[
             const SizedBox(width: 8),
             GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: onChatTap,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

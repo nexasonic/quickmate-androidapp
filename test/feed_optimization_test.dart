@@ -361,7 +361,10 @@ void main() {
     expect(requestedPaths.any((p) => p.endsWith('/map/cards')), isFalse);
 
     expect(find.text('Emergency Plumber Near You'), findsOneWidget);
-    expect(find.text('Plumbing'), findsOneWidget);
+    expect(find.text('Popular Categories'), findsNothing);
+    expect(find.text('Nearest Live Works'), findsOneWidget);
+    expect(find.text('View All'), findsOneWidget);
+    expect(find.text('• Plumbing'), findsOneWidget);
 
     PresenceService.stopPeriodicPing();
     await tester.pumpWidget(const SizedBox.shrink());

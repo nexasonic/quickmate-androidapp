@@ -206,9 +206,11 @@ class MyCardsScreenState extends State<MyCardsScreen> {
     } else {
       AppDialogs.showToastModal(
         context,
-        message: response.message.isNotEmpty ? response.message : context.tr('card_updated'),
+        message: response.message.isNotEmpty ? response.message : context.tr('card_renew_failed'),
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+        iconBgColor: const Color(0xFFFEE2E2),
       );
-      _loadData();
     }
   }
 
@@ -245,6 +247,16 @@ class MyCardsScreenState extends State<MyCardsScreen> {
           message: context.tr('card_deleted_success'),
         );
         _loadData();
+      } else if (response.isSubscriptionError) {
+        _handleSubscriptionResponseError(response);
+      } else {
+        AppDialogs.showToastModal(
+          context,
+          message: response.message.isNotEmpty ? response.message : context.tr('card_delete_failed'),
+          icon: Icons.error_outline_rounded,
+          iconColor: Colors.redAccent,
+          iconBgColor: const Color(0xFFFEE2E2),
+        );
       }
     }
   }
@@ -254,24 +266,35 @@ class MyCardsScreenState extends State<MyCardsScreen> {
       case 'Fixed Price':
         return 'fixed';
       case 'Per Hour':
-        return 'per_hour';
       case 'Per Day':
-        return 'per_day';
+        return 'hourly';
       case 'Negotiable':
       default:
         return 'negotiable';
     }
   }
 
-  String? _normalizeBudgetType(String? raw) {
+  String? _formatBudgetUnitForApi(String display) {
+    switch (display) {
+      case 'Per Hour':
+        return 'per hour';
+      case 'Per Day':
+        return 'per day';
+      default:
+        return null;
+    }
+  }
+
+  String? _normalizeBudgetType(String? raw, {String? priceUnit}) {
     if (raw == null || raw.isEmpty) return null;
     final lower = raw.trim().toLowerCase();
+    final unitLower = (priceUnit ?? '').trim().toLowerCase();
     if (lower == 'fixed' || lower == 'fixed_price' || lower == 'fixed price') {
       return 'Fixed Price';
+    } else if (lower == 'per_day' || lower == 'daily' || lower == 'per day' || (lower == 'hourly' && unitLower.contains('day'))) {
+      return 'Per Day';
     } else if (lower == 'per_hour' || lower == 'hourly' || lower == 'per hour') {
       return 'Per Hour';
-    } else if (lower == 'per_day' || lower == 'daily' || lower == 'per day') {
-      return 'Per Day';
     } else if (lower == 'negotiable') {
       return 'Negotiable';
     }
@@ -420,7 +443,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
     int? selectedCategoryId = cardToEdit?.category?.id;
 
     String selectedExpiry = _normalizeExpiryTime(cardToEdit?.availability, hours: cardToEdit?.expiryHours);
-    String? selectedBudgetType = _normalizeBudgetType(cardToEdit?.priceType);
+    String? selectedBudgetType = _normalizeBudgetType(cardToEdit?.priceType, priceUnit: cardToEdit?.priceUnit);
 
     final List<String> currentTags = List<String>.from(cardToEdit?.displayTags ?? []);
     final List<CardPhotoItem> modalPhotos = [];
@@ -432,7 +455,6 @@ class MyCardsScreenState extends State<MyCardsScreen> {
       longitude: cardToEdit?.longitude ?? PresenceService.currentLongitude,
       workType: cardToEdit?.workType,
       experienceYears: cardToEdit?.experienceYears,
-      isUrgent: cardToEdit?.isUrgent ?? false,
       availableFromDay: cardToEdit?.availableFromDay,
       availableToDay: cardToEdit?.availableToDay,
       availableFromTime: cardToEdit?.availableFromTime,
@@ -988,16 +1010,6 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                         ),
                       ],
                     ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        context.tr('mark_as_urgent'),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                      ),
-                      value: draft.isUrgent,
-                      activeThumbColor: const Color(0xFFDC2626),
-                      onChanged: (v) => setModalState(() => draft.isUrgent = v),
-                    ),
                     const SizedBox(height: 6),
                   ],
 
@@ -1302,6 +1314,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
 
                                 if (activeType == CardType.liveWork) {
                                   final apiPriceType = _formatBudgetTypeForApi(selectedBudgetType!);
+                                  final apiPriceUnit = _formatBudgetUnitForApi(selectedBudgetType!);
                                   final trimmedWorkType = draft.workTypeCtrl.text.trim();
                                   final parsedExp = int.tryParse(draft.experienceYearsCtrl.text.trim());
                                   if (isEditing) {
@@ -1312,6 +1325,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                       description: desc,
                                       price: priceVal,
                                       priceType: apiPriceType,
+                                      priceUnit: apiPriceUnit,
                                       location: cardToEdit.location ?? PresenceService.currentPlaceName,
                                       expiryTime: selectedExpiry,
                                       tags: currentTags,
@@ -1321,7 +1335,6 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                       removeImageIds: removeImageIds.isNotEmpty ? removeImageIds : null,
                                       workType: trimmedWorkType.isNotEmpty ? trimmedWorkType : null,
                                       experienceYears: parsedExp,
-                                      isUrgent: (draft.isUrgent || cardToEdit.isUrgent) ? draft.isUrgent : null,
                                     );
                                   } else {
                                     response = await MyLiveWorkService.createLiveWorkCard(
@@ -1330,6 +1343,7 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                       description: desc,
                                       price: priceVal,
                                       priceType: apiPriceType,
+                                      priceUnit: apiPriceUnit,
                                       location: PresenceService.currentPlaceName,
                                       expiryTime: selectedExpiry,
                                       tags: currentTags,
@@ -1337,7 +1351,6 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                       mainImageIdx: mainImageIdx,
                                       workType: trimmedWorkType.isNotEmpty ? trimmedWorkType : null,
                                       experienceYears: parsedExp,
-                                      isUrgent: draft.isUrgent ? true : null,
                                     );
                                   }
                                 } else {
@@ -1460,11 +1473,10 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                   }
                                 }
 
-                                if (sheetContext.mounted) {
-                                  Navigator.pop(sheetContext);
-                                }
-
                                 if (response.success) {
+                                  if (sheetContext.mounted) {
+                                    Navigator.pop(sheetContext);
+                                  }
                                   if (mounted) {
                                     final coinsAwarded = (response.meta?['coins_awarded'] is num)
                                         ? (response.meta!['coins_awarded'] as num).toInt()
@@ -1484,10 +1496,18 @@ class MyCardsScreenState extends State<MyCardsScreen> {
                                   }
                                   _loadData();
                                 } else if (response.isSubscriptionError) {
+                                  if (sheetContext.mounted) {
+                                    Navigator.pop(sheetContext);
+                                  }
                                   if (mounted) {
                                     _handleSubscriptionResponseError(response);
                                   }
                                 } else {
+                                  if (sheetContext.mounted) {
+                                    setModalState(() {
+                                      isSubmitting = false;
+                                    });
+                                  }
                                   if (mounted) {
                                     AppDialogs.showToastModal(
                                       context,

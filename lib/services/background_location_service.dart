@@ -167,14 +167,4 @@ class BackgroundLocationManager {
       debugPrint('[BackgroundLocationManager] Failed to register background task: $e');
     }
   }
-
-  /// Cancel background location task
-  static Future<void> stopPeriodicLocationTask() async {
-    try {
-      await Workmanager().cancelByUniqueName("quickmate_background_location_task");
-      debugPrint('[BackgroundLocationManager] Background location task cancelled');
-    } catch (e) {
-      debugPrint('[BackgroundLocationManager] Error cancelling background task: $e');
-    }
-  }
 }

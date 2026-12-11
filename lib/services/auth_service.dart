@@ -4,6 +4,7 @@ import '../core/api_service.dart';
 import '../core/app_language.dart';
 import '../core/storage_service.dart';
 import '../models/user_model.dart';
+import 'ads_service.dart';
 import 'chat_notification_service.dart';
 import 'chat_service.dart';
 import 'presence_service.dart';
@@ -34,6 +35,7 @@ class AuthService {
       if (userMap != null) {
         await StorageService.saveUser(userMap);
         await ProfileService.applySyncedSettings({'user': userMap});
+        await AdsService.syncFromApiPayload(userMap);
       }
       PresenceService.startPeriodicPing();
       PresenceService.pingServer();
@@ -75,6 +77,7 @@ class AuthService {
       if (userMap != null) {
         await StorageService.saveUser(userMap);
         await ProfileService.applySyncedSettings({'user': userMap});
+        await AdsService.syncFromApiPayload(userMap);
       }
       PresenceService.startPeriodicPing();
       PresenceService.pingServer();
@@ -113,6 +116,7 @@ class AuthService {
       if (userMap != null) {
         await StorageService.saveUser(userMap);
         await ProfileService.applySyncedSettings({'user': userMap});
+        await AdsService.syncFromApiPayload(userMap);
       }
       PresenceService.startPeriodicPing();
       PresenceService.pingServer();
@@ -167,6 +171,7 @@ class AuthService {
         final existing = StorageService.getUser() ?? <String, dynamic>{};
         await StorageService.saveUser({...existing, ...userMap});
         await ProfileService.applySyncedSettings({'user': userMap});
+        await AdsService.syncFromApiPayload(userMap);
       }
     }
 
@@ -185,6 +190,7 @@ class AuthService {
       if (userMap != null) {
         final existing = StorageService.getUser() ?? <String, dynamic>{};
         await StorageService.saveUser({...existing, ...userMap});
+        await AdsService.syncFromApiPayload(userMap);
       }
     }
 
@@ -200,6 +206,7 @@ class AuthService {
       }
     } catch (_) {}
     await StorageService.clearSession();
+    await AdsService.resetForGuestTransition();
     ChatService.resetUnreadCount();
     ChatNotificationService.resetState();
   }

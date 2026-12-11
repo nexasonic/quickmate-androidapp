@@ -10,6 +10,7 @@ import 'models/card_type.dart';
 import 'models/category_model.dart';
 import 'models/live_work_card_model.dart';
 import 'models/user_model.dart';
+import 'services/ads_service.dart';
 import 'services/auth_service.dart';
 import 'services/live_work_service.dart';
 import 'services/presence_service.dart';
@@ -76,8 +77,6 @@ class DiscoverScreenState extends State<DiscoverScreen> {
     'Price: Low to High',
     'Price: High to Low',
   ];
-
-  CardType get activeCardType => _activeType;
 
   Future<void> refresh() => _fetchCardsForType(_activeType);
 
@@ -369,6 +368,8 @@ class DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   void _openCardDetail(LiveWorkCardModel item) async {
+    await AdsService.maybeShowInterstitial(placement: 'discover_card_detail');
+    if (!mounted) return;
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -551,7 +552,10 @@ class DiscoverScreenState extends State<DiscoverScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
                   Text(
                     context.tr('discover'),
@@ -562,7 +566,6 @@ class DiscoverScreenState extends State<DiscoverScreen> {
                       height: 1.1,
                     ),
                   ),
-                  const SizedBox(width: 8),
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 220),
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -838,7 +841,7 @@ class DiscoverScreenState extends State<DiscoverScreen> {
         itemCount: cards.length,
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
-          childAspectRatio: type == CardType.liveWork ? 0.72 : 0.62,
+          childAspectRatio: type == CardType.liveWork ? 0.72 : 0.55,
           crossAxisSpacing: 14,
           mainAxisSpacing: 14,
         ),

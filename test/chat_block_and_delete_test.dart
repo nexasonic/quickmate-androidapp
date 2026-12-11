@@ -10,7 +10,7 @@ import 'package:quickmate/chat_list_screen.dart';
 import 'package:quickmate/core/app_theme.dart';
 import 'package:quickmate/core/storage_service.dart';
 import 'package:quickmate/screens/blocked_users_screen.dart';
-import 'package:quickmate/screens/settings_screen.dart';
+import 'package:quickmate/screens/privacy_settings_screen.dart';
 import 'package:quickmate/services/chat_notification_service.dart';
 import 'package:quickmate/services/chat_service.dart';
 import 'package:quickmate/services/presence_service.dart';
@@ -355,7 +355,7 @@ void main() {
     HttpOverrides.global = mockHttp;
 
     SharedPreferences.setMockInitialValues({});
-    await StorageService.init();
+    await StorageService.reloadForTest();
     await StorageService.saveToken('mock-token');
   });
 
@@ -519,7 +519,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('SettingsScreen opens Blocked Users and allows unblocking even after chat delete',
+  testWidgets('PrivacySettingsScreen opens Blocked Users and allows unblocking even after chat delete',
       (WidgetTester tester) async {
     mockHttp.isBlocked = true;
     mockHttp.blockedByMe = true;
@@ -529,7 +529,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
-        home: const SettingsScreen(),
+        home: const PrivacySettingsScreen(),
       ),
     );
     await tester.pump();

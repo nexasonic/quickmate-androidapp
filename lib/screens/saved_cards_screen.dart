@@ -7,6 +7,7 @@ import '../core/app_theme.dart';
 import '../login_screen.dart';
 import '../models/card_type.dart';
 import '../models/live_work_card_model.dart';
+import '../services/ads_service.dart';
 import '../services/auth_service.dart';
 import '../services/live_work_service.dart';
 import '../widgets/user_avatar.dart';
@@ -581,6 +582,8 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                   height: 36,
                   child: ElevatedButton.icon(
                     onPressed: () async {
+                      await AdsService.maybeShowInterstitial(placement: 'saved_card_detail');
+                      if (!mounted) return;
                       await Navigator.push(
                         context,
                         MaterialPageRoute(

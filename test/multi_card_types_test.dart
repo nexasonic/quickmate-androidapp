@@ -369,13 +369,70 @@ class _MockHttpRequest implements HttpClientRequest {
       });
     }
 
-    if (path.endsWith('/cards/jobs') ||
-        path.endsWith('/cards/freelancers') ||
-        path.endsWith('/cards/businesses')) {
+    if (path.endsWith('/cards/jobs')) {
       return jsonEncode({
         'success': true,
-        'data': <dynamic>[],
-        'meta': {'current_page': 1, 'last_page': 1, 'total': 0, 'has_more': false},
+        'data': [
+          {
+            'id': 53,
+            'card_type': 'job',
+            'card_type_id': 3,
+            'title': 'Senior Flutter Engineer',
+            'job_type': 'full_time',
+            'salary_min': 40000,
+            'salary_max': 70000,
+            'vacancies': 2,
+            'skills_required': ['Flutter', 'Dart'],
+            'location': 'Kochi',
+            'status': 1,
+            'user': {'id': 6, 'name': 'TechNova Labs'},
+          },
+        ],
+        'meta': {'current_page': 1, 'last_page': 1, 'total': 1, 'has_more': false},
+      });
+    }
+
+    if (path.endsWith('/cards/freelancers')) {
+      return jsonEncode({
+        'success': true,
+        'data': [
+          {
+            'id': 54,
+            'card_type': 'freelancer',
+            'card_type_id': 4,
+            'title': 'UI/UX Product Designer',
+            'expertise_level': 'senior',
+            'rate_type': 'hourly',
+            'rate_min': 900,
+            'is_remote': true,
+            'skills': ['Figma', 'Flutter'],
+            'location': 'Kochi',
+            'status': 1,
+            'user': {'id': 7, 'name': 'Meera Nair', 'rating': 4.9, 'reviews_count': 4},
+          },
+        ],
+        'meta': {'current_page': 1, 'last_page': 1, 'total': 1, 'has_more': false},
+      });
+    }
+
+    if (path.endsWith('/cards/businesses')) {
+      return jsonEncode({
+        'success': true,
+        'data': [
+          {
+            'id': 52,
+            'card_type': 'business',
+            'card_type_id': 5,
+            'title': 'Aroma Coffee Roasters',
+            'business_name': 'Aroma Coffee Roasters',
+            'business_type': 'Cafe & Bakery',
+            'items_count': 5,
+            'location': 'Kochi',
+            'status': 1,
+            'user': {'id': 5, 'name': 'Aroma Store', 'is_verified': true},
+          },
+        ],
+        'meta': {'current_page': 1, 'last_page': 1, 'total': 1, 'has_more': false},
       });
     }
 
@@ -572,8 +629,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Priority #1 Live Work loads initially
+      // Priority #1 Live Work loads initially (no Urgent badge even if legacy payload sets is_urgent)
       expect(find.text('Emergency Plumber'), findsOneWidget);
+      expect(find.text('URGENT'), findsNothing);
 
       // Swipe left inside PageView -> Services
       await tester.drag(find.byType(PageView), const Offset(-450, 0));
@@ -596,6 +654,23 @@ void main() {
       final toggleJson = jsonDecode(toggleCall.body) as Map<String, dynamic>;
       expect(toggleJson['card_type'], 6);
       expect(toggleJson['card_id'], 51);
+
+      // Dismiss Saved to Favorites dialog before swiping to remaining Discover tabs
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      // Swipe through Jobs, Freelancers, and Businesses -> verify all render top-banner cards cleanly
+      await tester.drag(find.byType(PageView), const Offset(-450, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Senior Flutter Engineer'), findsOneWidget);
+
+      await tester.drag(find.byType(PageView), const Offset(-450, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('UI/UX Product Designer'), findsOneWidget);
+
+      await tester.drag(find.byType(PageView), const Offset(-450, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Aroma Coffee Roasters'), findsOneWidget);
     },
   );
 
@@ -692,10 +767,12 @@ void main() {
       expect(find.textContaining('Freelancer'), findsWidgets);
       expect(find.textContaining('Business 0'), findsNothing);
 
-      // Open Create Card modal -> starts in Live Work mode
+      // Open Create Card modal -> starts in Live Work mode without Mark as Urgent toggle
       await tester.tap(find.text('Create Card'));
       await tester.pumpAndSettle();
       expect(find.text('Create Live Work Card'), findsOneWidget);
+      expect(find.text('Enter your task title'), findsOneWidget);
+      expect(find.text('Mark as Urgent'), findsNothing);
 
       // Switch inside Create modal to Transport
       await tester.tap(find.text('Transport').last);

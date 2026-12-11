@@ -474,20 +474,6 @@ class PresenceService with WidgetsBindingObserver {
     }
   }
 
-  /// Update current location coordinates with high accuracy (up to 7 decimal places) and sync
-  static Future<bool> updateLocation(double lat, double lng, {String? placeName}) async {
-    currentLatitude = double.parse(lat.toStringAsFixed(7));
-    currentLongitude = double.parse(lng.toStringAsFixed(7));
-
-    if (placeName != null && placeName.isNotEmpty) {
-      currentPlaceName = placeName;
-    }
-
-    await StorageService.saveGuestLocation(currentLatitude, currentLongitude, currentPlaceName);
-    _notifyLocationChange(hasGps: true);
-    return await pingServer(lat, lng, currentPlaceName);
-  }
-
   /// Reverse-geocode place_name dynamically from coordinates
   static Future<String> _getOrFetchPlaceName(double lat, double lng) async {
     if (_lastGeocodedLat != null && _lastGeocodedLng != null) {

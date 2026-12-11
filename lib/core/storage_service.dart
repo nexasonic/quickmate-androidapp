@@ -119,11 +119,6 @@ class StorageService {
     return await _prefs!.setString(_notifiedChatFingerprintsKey, jsonEncode(encoded));
   }
 
-  static Future<bool> clearNotifiedChatFingerprints() async {
-    await init();
-    return await _prefs!.remove(_notifiedChatFingerprintsKey);
-  }
-
   static Future<bool> saveNotifPromotions(bool value) async {
     await init();
     return await _prefs!.setBool(_notifPromotionsKey, value);
@@ -197,11 +192,6 @@ class StorageService {
     return _prefs?.getString(_tokenKey);
   }
 
-  static Future<bool> removeToken() async {
-    await init();
-    return await _prefs!.remove(_tokenKey);
-  }
-
   static bool hasToken() {
     final token = getToken();
     return token != null && token.isNotEmpty;
@@ -221,11 +211,6 @@ class StorageService {
     } catch (_) {
       return null;
     }
-  }
-
-  static Future<bool> removeUser() async {
-    await init();
-    return await _prefs!.remove(_userKey);
   }
 
   // Guest / Unauthenticated Live GPS Location Cache
@@ -264,13 +249,60 @@ class StorageService {
     return generated;
   }
 
+  // AdMob Interstitial Cooldown & Cached Policy Config
+  static const String _lastAdShownAtMsKey = 'ads_last_shown_at_ms';
+  static const String _adsConfigKey = 'ads_effective_config';
+
+  static Future<bool> saveLastAdShownAtMs(int timestampMs) async {
+    await init();
+    return await _prefs!.setInt(_lastAdShownAtMsKey, timestampMs);
+  }
+
+  static int? getLastAdShownAtMs() {
+    return _prefs?.getInt(_lastAdShownAtMsKey);
+  }
+
+  static Future<bool> saveAdsConfig({
+    required bool adsEnabled,
+    required int adsIntervalMinutes,
+  }) async {
+    await init();
+    return await _prefs!.setString(
+      _adsConfigKey,
+      jsonEncode({
+        'ads_enabled': adsEnabled,
+        'ads_interval_minutes': adsIntervalMinutes,
+      }),
+    );
+  }
+
+  static Map<String, dynamic>? getAdsConfig() {
+    final raw = _prefs?.getString(_adsConfigKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @visibleForTesting
+  static Future<void> resetForTest() async {
+    _prefs = null;
+    await init();
+  }
+
   // Clear Session
   static Future<void> clearSession() async {
     await init();
     final preservedGuestKey = _prefs?.getString(_guestViewerKey);
+    final preservedLastAdShownAtMs = _prefs?.getInt(_lastAdShownAtMsKey);
     await _prefs?.clear();
     if (preservedGuestKey != null && preservedGuestKey.isNotEmpty) {
       await _prefs?.setString(_guestViewerKey, preservedGuestKey);
+    }
+    if (preservedLastAdShownAtMs != null && preservedLastAdShownAtMs > 0) {
+      await _prefs?.setInt(_lastAdShownAtMsKey, preservedLastAdShownAtMs);
     }
   }
 }

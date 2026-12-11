@@ -148,16 +148,6 @@ class ChatService {
     );
   }
 
-  /// Start or retrieve an existing conversation with a target user ID and optional referenced card.
-  static Future<int?> startConversation(int targetUserId, {String? cardType, int? cardId}) async {
-    final result = await startConversationWithStatus(
-      targetUserId,
-      cardType: cardType,
-      cardId: cardId,
-    );
-    return result.conversationId;
-  }
-
   /// Fetch messages along with latest conversation block metadata.
   static Future<ChatMessagesResult> fetchMessagesWithStatus(int conversationId) async {
     final response = await ApiService.get(ApiConfig.conversationMessages(conversationId));
@@ -177,12 +167,6 @@ class ChatService {
       );
     }
     return const ChatMessagesResult(success: false, messages: []);
-  }
-
-  /// Fetch messages for a specific conversation ID.
-  static Future<List<ChatMessageModel>> fetchMessages(int conversationId) async {
-    final result = await fetchMessagesWithStatus(conversationId);
-    return result.messages;
   }
 
   /// Send a message in a conversation.

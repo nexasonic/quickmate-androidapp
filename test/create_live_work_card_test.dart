@@ -280,7 +280,7 @@ void main() {
 
     // Enter Task Title
     await tester.enterText(
-      find.widgetWithText(TextField, 'e.g. Need a Plumber for kitchen leak repair'),
+      find.widgetWithText(TextField, 'Enter your task title'),
       'Fix kitchen sink pipe',
     );
     await tester.pump();

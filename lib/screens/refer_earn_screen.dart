@@ -18,6 +18,7 @@ class ReferEarnScreen extends StatefulWidget {
 class _ReferEarnScreenState extends State<ReferEarnScreen> {
   bool _isLoading = true;
   bool _isGenerating = false;
+  bool _isSharing = false;
   ReferralDashboardData? _data;
 
   @override
@@ -67,6 +68,40 @@ class _ReferEarnScreenState extends State<ReferEarnScreen> {
   void _copyValue(String value, String message) {
     Clipboard.setData(ClipboardData(text: value));
     AppDialogs.showToastModal(context, message: message);
+  }
+
+  Future<void> _shareInvite(
+    BuildContext originContext,
+    String code,
+    String? link,
+  ) async {
+    if (_isSharing) return;
+    Rect? shareOrigin;
+    final renderObject = originContext.findRenderObject();
+    if (renderObject is RenderBox && renderObject.hasSize && renderObject.size.width > 0) {
+      shareOrigin = renderObject.localToGlobal(Offset.zero) & renderObject.size;
+    }
+
+    setState(() => _isSharing = true);
+    try {
+      await ReferralService.shareReferralInvite(
+        code: code,
+        link: link,
+        sharePositionOrigin: shareOrigin,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      AppDialogs.showToastModal(
+        context,
+        message: context.tr('unable_to_share'),
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSharing = false);
+      }
+    }
   }
 
   Widget _buildGuestPromptScreen() {
@@ -180,6 +215,10 @@ class _ReferEarnScreenState extends State<ReferEarnScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _buildCodeCard(context, isDark, code, link, rules),
+                    if (code != null) ...[
+                      const SizedBox(height: 16),
+                      _buildSharePosterCard(context, code, link),
+                    ],
                     const SizedBox(height: 16),
                     _buildMilestonesCard(context, rules),
                     const SizedBox(height: 16),
@@ -305,24 +344,131 @@ class _ReferEarnScreenState extends State<ReferEarnScreen> {
                 ],
               ),
             ),
-            if (link != null) ...[
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: BorderSide(color: Colors.white.withValues(alpha: 0.4)),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: Builder(
+                builder: (btnCtx) => ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF064E3B),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  onPressed: () => _copyValue(link, context.tr('referral_link_copied')),
-                  icon: const Icon(Icons.link_rounded, size: 18),
-                  label: Text(context.tr('copy_invite_link')),
+                  onPressed: _isSharing ? null : () => _shareInvite(btnCtx, code, link),
+                  icon: _isSharing
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF064E3B)),
+                        )
+                      : const Icon(Icons.share_rounded, size: 18),
+                  label: Text(
+                    context.tr('share_invite'),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.4)),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () => _copyValue(
+                  ReferralService.resolveReferralLink(code, link),
+                  context.tr('referral_link_copied'),
+                ),
+                icon: const Icon(Icons.link_rounded, size: 18),
+                label: Text(context.tr('copy_invite_link')),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSharePosterCard(
+    BuildContext context,
+    String code,
+    String? link,
+  ) {
+    final primaryDark = AppTheme.primary(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.surface(context),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppTheme.border(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.image_outlined, size: 18, color: primaryDark),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  context.tr('share_invite_poster'),
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary(context),
+                  ),
                 ),
               ),
             ],
-          ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: AspectRatio(
+              aspectRatio: 4 / 3,
+              child: Image.asset(
+                ReferralService.referCoverAssetPath,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            context.tr('share_poster_desc'),
+            style: TextStyle(
+              fontSize: 12.5,
+              color: AppTheme.textSecondary(context),
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: Builder(
+              builder: (btnCtx) => ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryDark,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: _isSharing ? null : () => _shareInvite(btnCtx, code, link),
+                icon: const Icon(Icons.share_rounded, size: 18),
+                label: Text(
+                  context.tr('share_cover_and_link'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

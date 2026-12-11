@@ -101,9 +101,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     });
     AppDialogs.showToastModal(
       context,
-      message: response.message?.isNotEmpty == true
-          ? response.message!
-          : context.tr('payment_not_completed'),
+      message: context.tr('payment_not_completed'),
       icon: Icons.error_outline_rounded,
       iconColor: Colors.redAccent,
     );

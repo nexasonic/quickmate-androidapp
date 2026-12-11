@@ -60,7 +60,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
     setState(() {
       _summary = results[0] as CoinSummary?;
       _giftCards = (results[1] as List<GiftCardItem>)
-          .where((c) => c.availableCouponsCount > 0)
+          .where((c) => c.isAvailable)
           .toList();
       _purchasedCards = results[2] as List<PurchasedGiftCardItem>;
       _isLoading = false;
@@ -71,7 +71,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
     final balance = _summary?.coinsBalance ?? 0;
     final q = _searchQuery.trim().toLowerCase();
     return _giftCards.where((c) {
-      if (c.availableCouponsCount <= 0) return false;
+      if (!c.isAvailable) return false;
       if (_affordableOnly && c.coinsRequired > balance) return false;
       if (q.isEmpty) return true;
       return '${c.title} ${c.brandName ?? ''} ${c.description}'
@@ -445,6 +445,10 @@ class _CoinsScreenState extends State<CoinsScreen> {
             : res.message,
       );
     } else {
+      if (res.statusCode == 422 || res.statusCode == 404) {
+        await _loadAll();
+        if (!mounted) return;
+      }
       AppDialogs.showToastModal(
         context,
         message: res.message,
@@ -897,23 +901,6 @@ class _CoinsScreenState extends State<CoinsScreen> {
                               style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                             ),
                           ],
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 10,
-                      right: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF16A34A),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          context.trParams('left_count', {
-                            'count': '${card.availableCouponsCount}',
-                          }),
-                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                         ),
                       ),
                     ),

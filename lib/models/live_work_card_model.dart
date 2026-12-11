@@ -61,28 +61,6 @@ String translateLastSeenHuman(BuildContext context, String? raw) {
   return cleaned;
 }
 
-String formatTimeAgoString(String? dateStr) {
-  if (dateStr == null || dateStr.isEmpty) return 'Just now';
-  try {
-    final dt = DateTime.parse(dateStr).toLocal();
-    final diff = DateTime.now().difference(dt);
-
-    if (diff.inSeconds < 60) {
-      return 'Just now';
-    } else if (diff.inMinutes < 60) {
-      return '${diff.inMinutes}m ago';
-    } else if (diff.inHours < 24) {
-      return '${diff.inHours}h ago';
-    } else if (diff.inDays < 30) {
-      return '${diff.inDays}d ago';
-    } else {
-      return '${(diff.inDays / 30).floor()}mo ago';
-    }
-  } catch (_) {
-    return dateStr;
-  }
-}
-
 class CardReviewModel {
   final int id;
   final int? reviewerId;
@@ -234,8 +212,6 @@ class BusinessPostModel {
   }
 }
 
-typedef QuickCardModel = LiveWorkCardModel;
-
 class LiveWorkCardModel {
   final int id;
   final String title;
@@ -278,7 +254,6 @@ class LiveWorkCardModel {
   // Live Work fields
   final String? workType;
   final int? experienceYears;
-  final bool isUrgent;
   final List<String> skills;
 
   // Service fields
@@ -376,7 +351,6 @@ class LiveWorkCardModel {
     this.locationUpdatedAt,
     this.workType,
     this.experienceYears,
-    this.isUrgent = false,
     this.skills = const [],
     this.availableFromDay,
     this.availableToDay,
@@ -442,18 +416,6 @@ class LiveWorkCardModel {
     return tags;
   }
 
-  String get jobTypeDisplay {
-    final norm = (jobType ?? '').trim().toLowerCase().replaceAll('-', '_').replaceAll(' ', '_');
-    return switch (norm) {
-      'full_time' => 'Full-Time',
-      'part_time' => 'Part-Time',
-      'contract' => 'Contract',
-      'freelance' => 'Freelance',
-      'internship' => 'Internship',
-      _ => (jobType != null && jobType!.isNotEmpty) ? jobType! : 'Full-Time',
-    };
-  }
-
   String getTrJobTypeDisplay(BuildContext context) {
     final norm = (jobType ?? '').trim().toLowerCase().replaceAll('-', '_').replaceAll(' ', '_');
     return switch (norm) {
@@ -463,17 +425,6 @@ class LiveWorkCardModel {
       'freelance' => context.tr('freelance_label'),
       'internship' => context.tr('internship_label'),
       _ => (jobType != null && jobType!.isNotEmpty) ? jobType! : context.tr('full_time'),
-    };
-  }
-
-  String get expertiseLevelDisplay {
-    final norm = (expertiseLevel ?? '').trim().toLowerCase();
-    return switch (norm) {
-      'junior' => 'Junior (1-2 yrs)',
-      'mid' => 'Mid-Level (3-5 yrs)',
-      'senior' => 'Senior (5-8 yrs)',
-      'expert' => 'Expert (8+ yrs)',
-      _ => (expertiseLevel != null && expertiseLevel!.isNotEmpty) ? expertiseLevel! : 'Mid-Level',
     };
   }
 
@@ -541,12 +492,6 @@ class LiveWorkCardModel {
   bool get isActive => status == 1 && !isExpired;
   bool get isPaused => status == 2 && !isExpired;
   bool get isVisiblePublicly => status == 1 && !isExpired;
-
-  String get statusLabel {
-    if (isExpired) return 'Expired';
-    if (isPaused) return 'Paused';
-    return 'Active';
-  }
 
   String getTrStatusLabel(BuildContext context) {
     if (isExpired) return context.tr('expired');
@@ -627,77 +572,6 @@ class LiveWorkCardModel {
     return 'Expires in ${fallbackH}h';
   }
 
-  String get formattedTimeAgo => formatTimeAgoString(updatedAt ?? createdAt);
-
-  String get formattedLastSeen {
-    if (user?.lastSeenHuman != null && user!.lastSeenHuman!.isNotEmpty) {
-      final raw = user!.lastSeenHuman!;
-      return raw
-          .replaceAll('Last seen ', '')
-          .replaceAll('seen ', '')
-          .replaceAll('Last ', '')
-          .trim();
-    }
-    return 'Offline';
-  }
-
-  String get formattedPrice {
-    final cType = resolvedCardType;
-    if (cType == CardType.job) {
-      final st = (salaryType ?? priceType ?? '').toLowerCase();
-      if (st == 'negotiable') return 'Negotiable';
-      final minVal = salaryMin ?? price;
-      final maxVal = salaryMax;
-      if (minVal != null && minVal > 0 && maxVal != null && maxVal > 0) {
-        return '₹${_fmtNum(minVal)} – ₹${_fmtNum(maxVal)} / mo';
-      }
-      if (minVal != null && minVal > 0) {
-        return '₹${_fmtNum(minVal)} / mo';
-      }
-      return 'Competitive';
-    }
-    if (cType == CardType.freelancer) {
-      final rt = (rateType ?? priceType ?? '').toLowerCase();
-      if (rt == 'negotiable') return 'Negotiable';
-      final minVal = rateMin ?? price;
-      final maxVal = rateMax;
-      final suffix = rt == 'hourly' ? '/hr' : '';
-      if (minVal != null && minVal > 0 && maxVal != null && maxVal > 0) {
-        return '₹${_fmtNum(minVal)} – ₹${_fmtNum(maxVal)}$suffix';
-      }
-      if (minVal != null && minVal > 0) {
-        return '₹${_fmtNum(minVal)}${suffix.isNotEmpty ? suffix : ' Fixed'}';
-      }
-      return 'Negotiable';
-    }
-    if (cType == CardType.business) {
-      return category?.name ?? businessType ?? industry ?? 'Local Store';
-    }
-    if (cType == CardType.transport) {
-      final pt = (priceType ?? '').toLowerCase();
-      if (pt == 'negotiable' || price == null || price == 0) {
-        return 'Negotiable';
-      }
-      final unitLabel = switch (pt) {
-        'per_km' => '/ km',
-        'per_hour' => '/ hr',
-        'per_day' => '/ day',
-        'fixed_trip' => '/ trip',
-        _ => (priceUnit != null && priceUnit!.isNotEmpty) ? '/ $priceUnit' : '',
-      };
-      return '₹${_fmtNum(price!)} $unitLabel'.trim();
-    }
-
-    if (price == null || price == 0) {
-      if (priceType != null && priceType!.isNotEmpty && priceType!.toLowerCase() != 'fixed') {
-        return priceType!.toUpperCase();
-      }
-      return 'Negotiable';
-    }
-    final pStr = _fmtNum(price!);
-    return '$currency $pStr${priceUnit != null && priceUnit!.isNotEmpty ? ' / $priceUnit' : ''}';
-  }
-
   static String _fmtNum(double v) =>
       v % 1 == 0 ? v.toInt().toString() : v.toStringAsFixed(0);
 
@@ -773,35 +647,6 @@ class LiveWorkCardModel {
       unitSuffix = ' / ${AppLanguage.translateServiceUnit(priceUnit!)}';
     }
     return '$currency $pStr$unitSuffix';
-  }
-
-  String getFormattedDistance([double? userLat, double? userLng]) {
-    final curLat = userLat ?? PresenceService.currentLatitude;
-    final curLng = userLng ?? PresenceService.currentLongitude;
-
-    final targetLat = latitude ?? user?.latitude;
-    final targetLng = longitude ?? user?.longitude;
-
-    double? km = distanceKm;
-
-    if ((km == null || km == 0) && curLat != 0 && curLng != 0 && targetLat != null && targetLng != null && targetLat != 0 && targetLng != 0) {
-      km = calculateDistanceKm(
-        lat1: curLat,
-        lon1: curLng,
-        lat2: targetLat,
-        lon2: targetLng,
-      );
-    }
-
-    if (km != null && km > 0) {
-      if (km < 1.0) {
-        return '${(km * 1000).round()} m away';
-      }
-      return '${km.toStringAsFixed(1)} km away';
-    }
-
-    final locStr = location ?? user?.location;
-    return (locStr != null && locStr.isNotEmpty) ? locStr : 'Nearby';
   }
 
   String getTrLocationSummary(BuildContext context, [double? curLat, double? curLng]) {
@@ -888,15 +733,6 @@ class LiveWorkCardModel {
       }
       return str;
     }
-  }
-
-  String get formattedDistance => getFormattedDistance();
-
-  /// Formatted string describing user location
-  String getUserWhereIs([double? userLat, double? userLng]) {
-    final loc = location ?? user?.location ?? PresenceService.currentPlaceName;
-    final dist = getFormattedDistance(userLat, userLng);
-    return '$loc • $dist';
   }
 
   factory LiveWorkCardModel.fromJson(Map<String, dynamic> json) {
@@ -994,7 +830,7 @@ class LiveWorkCardModel {
       }
     }
 
-    final userMap = json['user'] as Map<String, dynamic>?;
+    final userMap = json['user'] is Map ? Map<String, dynamic>.from(json['user'] as Map) : null;
     if (reviewList.isEmpty && userMap != null && userMap['reviews'] is List) {
       for (final r in userMap['reviews']) {
         if (r is Map<String, dynamic>) {
@@ -1003,10 +839,14 @@ class LiveWorkCardModel {
       }
     }
 
-    double computedRating = json['rating'] != null ? (json['rating'] as num).toDouble() : 0.0;
-    int computedReviewsCount = json['reviews_count'] is int
-        ? json['reviews_count']
-        : int.tryParse(json['reviews_count']?.toString() ?? '0') ?? 0;
+    final dynamic rawRatingVal = json['rating'];
+    double computedRating = rawRatingVal is num
+        ? rawRatingVal.toDouble()
+        : (double.tryParse(rawRatingVal?.toString() ?? '') ?? 0.0);
+    final dynamic rawReviewsCountVal = json['reviews_count'] ?? json['card_reviews_count'];
+    int computedReviewsCount = rawReviewsCountVal is int
+        ? rawReviewsCountVal
+        : int.tryParse(rawReviewsCountVal?.toString() ?? '0') ?? 0;
 
     if (reviewList.isNotEmpty) {
       final double totalRating = reviewList.fold(0.0, (sum, r) => sum + r.rating);
@@ -1113,9 +953,7 @@ class LiveWorkCardModel {
       return int.tryParse(str) ?? 1;
     }
 
-    final parsedUser = json['user'] != null && json['user'] is Map<String, dynamic>
-        ? UserModel.fromJson(json['user'])
-        : null;
+    final parsedUser = userMap != null ? UserModel.fromJson(userMap) : null;
 
     double? parseCoord(dynamic val) {
       if (val == null) return null;
@@ -1177,7 +1015,6 @@ class LiveWorkCardModel {
       locationUpdatedAt: json['location_updated_at']?.toString(),
       workType: json['work_type']?.toString(),
       experienceYears: parseIntVal(json['experience_years']),
-      isUrgent: json['is_urgent'] == true || json['is_urgent'] == 1,
       skills: parsedSkills,
       availableFromDay: json['available_from_day']?.toString(),
       availableToDay: json['available_to_day']?.toString(),

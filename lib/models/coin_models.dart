@@ -123,7 +123,7 @@ class GiftCardItem {
   final String termsConditions;
   final String? imageUrl;
   final int coinsRequired;
-  final int availableCouponsCount;
+  final bool isAvailable;
 
   const GiftCardItem({
     required this.id,
@@ -133,10 +133,18 @@ class GiftCardItem {
     required this.termsConditions,
     this.imageUrl,
     required this.coinsRequired,
-    required this.availableCouponsCount,
+    this.isAvailable = true,
   });
 
   factory GiftCardItem.fromJson(Map<String, dynamic> json) {
+    final rawAvailable = json['is_available'];
+    final rawCount = json['available_coupons_count'];
+    final num? parsedCount = rawCount is num
+        ? rawCount
+        : (rawCount != null ? num.tryParse(rawCount.toString()) : null);
+    final bool hasStockCount = parsedCount == null || parsedCount.toInt() > 0;
+    final bool isAvailable = (rawAvailable is bool ? rawAvailable : true) && hasStockCount;
+
     return GiftCardItem(
       id: (json['id'] as num?)?.toInt() ?? 0,
       title: (json['title'] ?? 'Gift Card').toString(),
@@ -145,7 +153,7 @@ class GiftCardItem {
       termsConditions: (json['terms_conditions'] ?? '').toString(),
       imageUrl: json['image_url']?.toString(),
       coinsRequired: (json['coins_required'] as num?)?.toInt() ?? 0,
-      availableCouponsCount: (json['available_coupons_count'] as num?)?.toInt() ?? 0,
+      isAvailable: isAvailable,
     );
   }
 }
@@ -211,8 +219,6 @@ class ReferralItem {
     required this.verifiedCoinsAwarded,
     required this.totalCoins,
   });
-
-  String get trJoinedAtHuman => AppLanguage.translateHumanTime(joinedAtHuman);
 
   factory ReferralItem.fromJson(Map<String, dynamic> json) {
     return ReferralItem(

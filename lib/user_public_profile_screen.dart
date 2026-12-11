@@ -2207,7 +2207,7 @@ class _ReportUserDialogState extends State<_ReportUserDialog> {
       _isSubmitting = false;
       _inlineError = response.message.isNotEmpty
           ? response.message
-          : context.tr('request_failed_code');
+          : context.tr('something_went_wrong');
     });
   }
 

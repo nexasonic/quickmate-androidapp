@@ -128,7 +128,7 @@ class _SignupScreenState extends State<SignupScreen> {
       final String errStr = e.toString();
       final String userMsg = errStr.contains('10')
           ? context.tr('google_signin_dev_error')
-          : context.trParams('google_signin_error_msg', {'error': errStr});
+          : context.tr('google_signin_failed');
 
       AppDialogs.showToastModal(
         context,

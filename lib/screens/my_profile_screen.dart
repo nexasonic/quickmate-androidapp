@@ -209,7 +209,10 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       } else {
         AppDialogs.showToastModal(
           context,
-          message: response.message.isNotEmpty ? response.message : context.tr('photo_updated'),
+          message: response.message.isNotEmpty ? response.message : context.tr('unable_upload_photo'),
+          icon: Icons.error_outline_rounded,
+          iconColor: Colors.redAccent,
+          iconBgColor: const Color(0xFFFEE2E2),
         );
         await _loadProfileData();
       }
@@ -218,6 +221,13 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         setState(() {
           _isUploadingPhoto = false;
         });
+        AppDialogs.showToastModal(
+          context,
+          message: context.tr('unable_upload_photo'),
+          icon: Icons.error_outline_rounded,
+          iconColor: Colors.redAccent,
+          iconBgColor: const Color(0xFFFEE2E2),
+        );
       }
       debugPrint('Error uploading image: $e');
     }
@@ -247,7 +257,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     } else {
       AppDialogs.showToastModal(
         context,
-        message: response.message.isNotEmpty ? response.message : context.tr('unable_remove_card'),
+        message: response.message.isNotEmpty ? response.message : context.tr('unable_remove_photo'),
         icon: Icons.error_outline_rounded,
         iconColor: Colors.redAccent,
       );
@@ -1100,7 +1110,16 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                     onSave: () async {
                       final title = titleCtrl.text.trim();
                       final company = companyCtrl.text.trim();
-                      if (title.isEmpty || company.isEmpty) return;
+                      if (title.isEmpty || company.isEmpty) {
+                        AppDialogs.showToastModal(
+                          sheetContext,
+                          message: sheetContext.tr('enter_exp_required_fields'),
+                          icon: Icons.warning_amber_rounded,
+                          iconColor: Colors.orange,
+                          iconBgColor: const Color(0xFFFEF3C7),
+                        );
+                        return;
+                      }
 
                       setModalState(() => isSubmitting = true);
 
@@ -1316,7 +1335,16 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                     onSave: () async {
                       final inst = instCtrl.text.trim();
                       final degree = selectedDegree ?? 'Degree';
-                      if (inst.isEmpty) return;
+                      if (inst.isEmpty) {
+                        AppDialogs.showToastModal(
+                          sheetContext,
+                          message: sheetContext.tr('enter_edu_required_fields'),
+                          icon: Icons.warning_amber_rounded,
+                          iconColor: Colors.orange,
+                          iconBgColor: const Color(0xFFFEF3C7),
+                        );
+                        return;
+                      }
 
                       setModalState(() => isSubmitting = true);
 
@@ -1468,7 +1496,16 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                     isSubmitting: isSubmitting,
                     onSave: () async {
                       final name = skillCtrl.text.trim();
-                      if (name.isEmpty) return;
+                      if (name.isEmpty) {
+                        AppDialogs.showToastModal(
+                          sheetContext,
+                          message: sheetContext.tr('validation_error_generic'),
+                          icon: Icons.warning_amber_rounded,
+                          iconColor: Colors.orange,
+                          iconBgColor: const Color(0xFFFEF3C7),
+                        );
+                        return;
+                      }
 
                       setModalState(() => isSubmitting = true);
 
@@ -1936,8 +1973,10 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       final Map<String, dynamic> data = Map<String, dynamic>.from(orderResponse.data as Map);
       final String serverOrderId = data['order_id']?.toString() ?? '';
       final String activeKeyId = data['key_id']?.toString().trim() ?? _razorpayKeyId;
-      final int amountPaise = data['amount'] is num
-          ? (data['amount'] as num).toInt()
+      
+      final num rawAmount = data['amount'] is num ? data['amount'] as num : 0;
+      final int amountPaise = rawAmount > 0
+          ? (rawAmount < 100 ? (rawAmount * 100).round() : rawAmount.toInt())
           : (_verificationFee * 100).round();
       final double amountInr = data['amount_inr'] is num
           ? (data['amount_inr'] as num).toDouble()
@@ -1988,11 +2027,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         'name': ApiConfig.payeeName,
         'description': context.tr('profile_verification_fee'),
         if (prefill.isNotEmpty) 'prefill': prefill,
-        if (resolvedContact.isNotEmpty || resolvedEmail.isNotEmpty)
-          'readonly': {
-            if (resolvedContact.isNotEmpty) 'contact': true,
-            if (resolvedEmail.isNotEmpty) 'email': true,
-          },
         'theme': {
           'color': '#094943',
         },
@@ -2025,18 +2059,16 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     if (raw == null) return '';
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return '';
-    final bool hasPlus = trimmed.startsWith('+');
     final digits = trimmed.replaceAll(RegExp(r'\D'), '');
     if (digits.length < 7) return '';
-    if (hasPlus) return '+$digits';
-    if (digits.length == 10) return '+91$digits';
+    if (digits.length == 10) return digits;
     if (digits.length == 11 && digits.startsWith('0')) {
-      return '+91${digits.substring(1)}';
+      return digits.substring(1);
     }
     if (digits.length == 12 && digits.startsWith('91')) {
-      return '+$digits';
+      return digits.substring(2);
     }
-    return '+$digits';
+    return digits;
   }
 
   String _resolveNormalizedContact({String? serverPhone}) {
@@ -2112,7 +2144,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
               if (!mounted) return;
               AppDialogs.showToastModal(
                 context,
-                message: context.trParams('error_selecting_doc', {'error': '$e'}),
+                message: context.tr('unable_select_doc'),
                 icon: Icons.error_outline_rounded,
                 iconColor: Colors.redAccent,
                 iconBgColor: const Color(0xFFFEE2E2),
@@ -3245,7 +3277,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       } else {
         AppDialogs.showToastModal(
           context,
-          message: response.message.isNotEmpty ? response.message : context.tr('photo_added_gallery'),
+          message: response.message.isNotEmpty ? response.message : context.tr('unable_upload_photo'),
           icon: Icons.error_outline_rounded,
           iconColor: Colors.redAccent,
           iconBgColor: const Color(0xFFFEE2E2),
@@ -3266,7 +3298,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       } else {
         AppDialogs.showToastModal(
           context,
-          message: context.trParams('permission_error_image', {'error': e.message ?? ''}),
+          message: context.tr('permission_denied_media'),
           icon: Icons.error_outline_rounded,
           iconColor: Colors.redAccent,
           iconBgColor: const Color(0xFFFEE2E2),
@@ -3276,7 +3308,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       if (!mounted) return;
       AppDialogs.showToastModal(
         context,
-        message: context.trParams('error_selecting_image', {'error': '$e'}),
+        message: context.tr('unable_upload_photo'),
         icon: Icons.error_outline_rounded,
         iconColor: Colors.redAccent,
         iconBgColor: const Color(0xFFFEE2E2),

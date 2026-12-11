@@ -630,32 +630,42 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
             const SizedBox(height: 8),
 
             // Subtitle Row: Calculated Rating & Location Distance
-            Row(
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 6,
               children: [
-                const Icon(Icons.star_rounded, size: 18, color: Color(0xFFFFB800)),
-                const SizedBox(width: 4),
-                Text(
-                  '${(_card.reviewsCount > 0 ? _card.rating : 0.0).toStringAsFixed(1)} (${_card.reviewsCount} ${_card.reviewsCount == 1 ? context.tr('review_singular') : context.tr('reviews')})',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppTheme.textPrimary(context)),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.star_rounded, size: 18, color: Color(0xFFFFB800)),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${(_card.reviewsCount > 0 ? _card.rating : 0.0).toStringAsFixed(1)} (${_card.reviewsCount} ${_card.reviewsCount == 1 ? context.tr('review_singular') : context.tr('reviews')})',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppTheme.textPrimary(context)),
+                    ),
+                  ],
                 ),
-                SizedBox(height: 12, child: VerticalDivider(width: 16, color: AppTheme.divider(context))),
-                Icon(
-                  Icons.location_on_outlined,
-                  size: 16,
-                  color: AppTheme.isDark(context) ? const Color(0xFF2DD4BF) : const Color(0xFF094943),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    _card.getTrLocationSummary(context, PresenceService.currentLatitude, PresenceService.currentLongitude),
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.location_on_outlined,
+                      size: 16,
                       color: AppTheme.isDark(context) ? const Color(0xFF2DD4BF) : const Color(0xFF094943),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        _card.getTrLocationSummary(context, PresenceService.currentLatitude, PresenceService.currentLongitude),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.isDark(context) ? const Color(0xFF2DD4BF) : const Color(0xFF094943),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -880,61 +890,71 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           Positioned(
             top: 14,
             left: 14,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.9),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                children: [
-                  Icon(effectiveType.icon, color: heroColor, size: 16),
-                  const SizedBox(width: 6),
-                  Text(
-                    _card.category?.name ?? effectiveType.trLabel(context),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: heroColor,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Positioned(
-            top: 14,
             right: 14,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: (_card.user?.isOnline ?? _card.isActive)
-                    ? const Color(0xFF10B981)
-                    : const Color(0xFF334155).withValues(alpha: 0.9),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.9),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(effectiveType.icon, color: heroColor, size: 16),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            _card.category?.name ?? effectiveType.trLabel(context),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: heroColor,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 5),
-                  Text(
-                    (_card.user?.isOnline ?? _card.isActive) ? context.tr('online') : _card.getTrFormattedLastSeen(context),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: (_card.user?.isOnline ?? _card.isActive)
+                        ? const Color(0xFF10B981)
+                        : const Color(0xFF334155).withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                ],
-              ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        (_card.user?.isOnline ?? _card.isActive) ? context.tr('online') : _card.getTrFormattedLastSeen(context),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
           Positioned(
@@ -1015,100 +1035,124 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
       _ => _card.category?.trName(context) ?? effectiveType.trLabel(context),
     };
 
+    final isDark = AppTheme.isDark(context);
+    final iconBg = isDark ? accentColor.withValues(alpha: 0.2) : effectiveType.lightBgColor;
+    final priceTextColor = isDark ? Color.lerp(accentColor, Colors.white, 0.35)! : accentColor;
+    final priceText = _card.getTrFormattedPrice(context);
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      key: const ValueKey('card_detail_price_type_box'),
       decoration: BoxDecoration(
         color: AppTheme.surface(context),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppTheme.border(context)),
       ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppTheme.isDark(context)
-                  ? accentColor.withValues(alpha: 0.2)
-                  : effectiveType.lightBgColor,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(
-              Icons.account_balance_wallet_outlined,
-              color: accentColor,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  rateTitle,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textSecondary(context),
-                    letterSpacing: 0.5,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(19),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              color: isDark
+                  ? accentColor.withValues(alpha: 0.12)
+                  : effectiveType.lightBgColor.withValues(alpha: 0.6),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: isDark ? accentColor.withValues(alpha: 0.22) : Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: isDark ? null : Border.all(color: accentColor.withValues(alpha: 0.16)),
+                    ),
+                    child: Icon(
+                      Icons.account_balance_wallet_outlined,
+                      color: priceTextColor,
+                      size: 21,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _card.getTrFormattedPrice(context),
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: accentColor,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          rateTitle,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textSecondary(context),
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          priceText,
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: priceTextColor,
+                            height: 1.2,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          SizedBox(height: 30, child: VerticalDivider(width: 20, color: AppTheme.divider(context))),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppTheme.isDark(context)
-                  ? accentColor.withValues(alpha: 0.2)
-                  : effectiveType.lightBgColor,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(
-              effectiveType.icon,
-              color: accentColor,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  secondTitle,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textSecondary(context),
+            Divider(height: 1, color: AppTheme.divider(context)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: iconBg,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(
+                      effectiveType.icon,
+                      color: priceTextColor,
+                      size: 20,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  secondValue,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.textPrimary(context),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          secondTitle,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textSecondary(context),
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          secondValue,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.textPrimary(context),
+                            height: 1.25,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1373,7 +1417,10 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 4,
                   children: [
                     Text(
                       context.tr('user_whereabouts'),
@@ -1384,7 +1431,6 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                         letterSpacing: 0.5,
                       ),
                     ),
-                    const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(

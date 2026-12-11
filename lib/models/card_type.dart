@@ -128,11 +128,6 @@ enum CardType {
   final int? maxExpiryDays;
 
   bool get isLiveWork => this == CardType.liveWork;
-  bool get isService => this == CardType.service;
-  bool get isTransport => this == CardType.transport;
-  bool get isJob => this == CardType.job;
-  bool get isFreelancer => this == CardType.freelancer;
-  bool get isBusiness => this == CardType.business;
 
   String trLabel(BuildContext context) => context.tr(labelKey);
   String trPluralLabel(BuildContext context) => context.tr(pluralLabelKey);

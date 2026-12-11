@@ -303,6 +303,20 @@ void main() {
       user: zeroUser,
     );
 
+    final transportCard = LiveWorkCardModel(
+      id: 103,
+      title: 'Swift Cab',
+      cardType: 'transport',
+      cardTypeId: CardType.transport.typeId,
+      transportType: 'passenger',
+      vehicleMake: 'Maruti',
+      vehicleModel: 'Swift',
+      passengerCapacity: 4,
+      rating: 0.0,
+      reviewsCount: 0,
+      user: zeroUser,
+    );
+
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -320,6 +334,12 @@ void main() {
                   onTap: () {},
                   onBookmarkTap: () {},
                 ),
+                const SizedBox(height: 16),
+                DiscoverCardDispatcher(
+                  card: transportCard,
+                  onTap: () {},
+                  onBookmarkTap: () {},
+                ),
               ],
             ),
           ),
@@ -329,7 +349,101 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('5.0'), findsNothing);
-    expect(find.textContaining('0.0'), findsAtLeastNWidgets(2));
+    expect(find.textContaining('0.0'), findsAtLeastNWidgets(3));
+    expect(find.text('Ajitha P R'), findsNWidgets(2));
+  });
+
+  test('LiveWorkCardModel parses string rating and card_reviews_count fallback for transport', () {
+    final transport = LiveWorkCardModel.fromJson({
+      'id': 88,
+      'card_type': 'transport',
+      'card_type_id': CardType.transport.typeId,
+      'title': 'Swift',
+      'rating': '4.7',
+      'card_reviews_count': 6,
+      'user': {'id': 9, 'name': 'Ramesh', 'is_verified': true},
+    });
+    expect(transport.rating, 4.7);
+    expect(transport.reviewsCount, 6);
+    expect(transport.user?.name, 'Ramesh');
+    expect(transport.user?.isVerified, isTrue);
+  });
+
+  testWidgets('DiscoverTransportCard shows owner name, rating, fallback label, and top banner media', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final ratedTransport = LiveWorkCardModel(
+      id: 201,
+      title: 'Swift',
+      cardType: 'transport',
+      cardTypeId: CardType.transport.typeId,
+      transportType: 'passenger',
+      vehicleMake: 'maruti',
+      vehicleModel: 'swift',
+      passengerCapacity: 4,
+      price: 14,
+      priceType: 'per_km',
+      location: 'Thodupuzha',
+      useLiveLocation: true,
+      features: const ['AC'],
+      rating: 4.8,
+      reviewsCount: 12,
+      user: UserModel(id: 21, name: 'Suresh Travels', isVerified: true),
+    );
+    final noUserTransport = LiveWorkCardModel(
+      id: 202,
+      title: 'Mini Truck',
+      cardType: 'transport',
+      cardTypeId: CardType.transport.typeId,
+      transportType: 'cargo',
+      cargoSize: '1.5 Ton',
+      rating: 0.0,
+      reviewsCount: 0,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              SizedBox(
+                width: 310,
+                height: 338,
+                child: DiscoverCardDispatcher(
+                  card: ratedTransport,
+                  onTap: () {},
+                  onBookmarkTap: () {},
+                ),
+              ),
+              const SizedBox(height: 16),
+              DiscoverCardDispatcher(
+                card: noUserTransport,
+                onTap: () {},
+                onBookmarkTap: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Suresh Travels'), findsOneWidget);
+    expect(find.byIcon(Icons.verified_rounded), findsOneWidget);
+    expect(find.text(' 4.8 (12)'), findsOneWidget);
+    expect(find.text('Vehicle Owner'), findsOneWidget);
+    expect(find.text(' 0.0 (0)'), findsOneWidget);
+
+    final boundedCard = find.byType(DiscoverTransportCard).first;
+    final boundedMediaClip = find.descendant(of: boundedCard, matching: find.byType(ClipRRect)).first;
+    final clipWidget = tester.widget<ClipRRect>(boundedMediaClip);
+    expect(clipWidget.borderRadius, const BorderRadius.vertical(top: Radius.circular(20)));
+    final mediaRect = tester.getRect(boundedMediaClip);
+    final cardRect = tester.getRect(boundedCard);
+    expect(mediaRect.top - cardRect.top, closeTo(1.0, 2.0));
+    expect(mediaRect.width, closeTo(cardRect.width, 3.0));
   });
 
   testWidgets('CardDetailScreen records view with viewer_key and shows 0.0 (0 reviews)', (tester) async {

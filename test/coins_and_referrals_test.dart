@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:quickmate/core/app_theme.dart';
@@ -10,6 +12,7 @@ import 'package:quickmate/core/storage_service.dart';
 import 'package:quickmate/profile_screen.dart';
 import 'package:quickmate/screens/coins_screen.dart';
 import 'package:quickmate/screens/refer_earn_screen.dart';
+import 'package:quickmate/services/referral_service.dart';
 import 'package:quickmate/signup_screen.dart';
 
 class _CoinsMockState {
@@ -162,7 +165,7 @@ class _MockHttpClientRequest implements HttpClientRequest {
             'terms_conditions': 'Valid on 2+ tickets.',
             'image_url': null,
             'coins_required': 100,
-            'available_coupons_count': 3,
+            'is_available': true,
           },
           {
             'id': 11,
@@ -173,6 +176,16 @@ class _MockHttpClientRequest implements HttpClientRequest {
             'image_url': null,
             'coins_required': 50,
             'available_coupons_count': 0,
+          },
+          {
+            'id': 12,
+            'title': 'Zero Flag Card',
+            'brand_name': 'TestBrand',
+            'description': 'Also hidden',
+            'terms_conditions': 'None',
+            'image_url': null,
+            'coins_required': 50,
+            'is_available': false,
           },
         ],
       };
@@ -352,6 +365,7 @@ void main() {
 
   tearDown(() {
     HttpOverrides.global = null;
+    ReferralService.shareHandlerOverride = null;
   });
 
   testWidgets('ProfileScreen displays Nexa Coins and Refer & Earn menus and navigates', (tester) async {
@@ -393,8 +407,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('120'), findsOneWidget);
+    expect(find.text('Purchase (1)'), findsOneWidget);
     expect(find.text('BookMyShow ₹100 Voucher'), findsOneWidget);
     expect(find.text('Out of Stock Card'), findsNothing);
+    expect(find.text('Zero Flag Card'), findsNothing);
+    expect(find.textContaining('left'), findsNothing);
 
     // Search filter on Purchase tab
     final searchField = find.byType(TextField);
@@ -445,6 +462,73 @@ void main() {
 
     expect(find.text('QM9K4P2X'), findsOneWidget);
     expect(find.text('Sam'), findsOneWidget);
+  });
+
+  test('ReferralService builds Quickmate share message, resolves link fallback, and bundles cover asset', () async {
+    final assetData = await rootBundle.load(ReferralService.referCoverAssetPath);
+    expect(assetData.lengthInBytes, greaterThan(1000));
+
+    final fallbackLink = ReferralService.resolveReferralLink('QMHT8PS5', null);
+    expect(fallbackLink, 'https://demo.nexasonic.com/register?ref=QMHT8PS5');
+
+    final msg = ReferralService.buildShareMessage(
+      code: 'QMHT8PS5',
+      link: fallbackLink,
+    );
+    expect(msg, contains('Introducing Quickmate!'));
+    expect(msg, contains('Find Nearby Workers'));
+    expect(msg, contains('Create Service Cards'));
+    expect(msg, contains('Discover Live Workers Around You'));
+    expect(msg, contains('Showcase Your Skills & Profile'));
+    expect(msg, contains('Quickmate – Find Local Services & Live Works Near You!'));
+    expect(msg, contains('QMHT8PS5'));
+    expect(msg, contains(fallbackLink));
+  });
+
+  testWidgets('ReferEarnScreen shares cover image, promo message, and referral link externally', (tester) async {
+    mockState.referralCode = 'QMHT8PS5';
+    final List<ShareParams> capturedShares = [];
+    ReferralService.shareHandlerOverride = (params) async {
+      capturedShares.add(params);
+      return const ShareResult('whatsapp', ShareResultStatus.success);
+    };
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const ReferEarnScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final topShareBtn = find.text('Share Invite (Image & Link)');
+    expect(topShareBtn, findsOneWidget);
+    await tester.ensureVisible(topShareBtn);
+    await tester.tap(topShareBtn);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+
+    final posterShareBtn = find.text('Share via WhatsApp / Apps');
+    expect(posterShareBtn, findsOneWidget);
+    await tester.ensureVisible(posterShareBtn);
+    await tester.tap(posterShareBtn);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+
+    expect(capturedShares.length, 2);
+    for (final params in capturedShares) {
+      expect(params.files, isNotNull);
+      expect(params.files!.length, 1);
+      expect(params.files!.first.mimeType, 'image/jpeg');
+      expect(params.fileNameOverrides, ['quickmate_invite.jpg']);
+      final sharedBytes = await tester.runAsync(() => params.files!.first.readAsBytes());
+      expect(sharedBytes, isNotNull);
+      expect(sharedBytes!.length, greaterThan(1000));
+      expect(params.text, contains('Introducing Quickmate!'));
+      expect(params.text, contains('QMHT8PS5'));
+      expect(params.text, contains('https://demo.nexasonic.com/register?ref=QMHT8PS5'));
+      expect(params.sharePositionOrigin, isNotNull);
+    }
   });
 
   testWidgets('SignupScreen renders optional referral code input', (tester) async {

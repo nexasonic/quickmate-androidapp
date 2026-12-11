@@ -6,6 +6,12 @@ import '../models/card_type.dart';
 import '../models/live_work_card_model.dart';
 import '../models/user_model.dart';
 
+String? _nonEmpty(String? value) {
+  if (value == null) return null;
+  final trimmed = value.trim();
+  return trimmed.isEmpty ? null : trimmed;
+}
+
 /// 3-stat quick overview row modeled after `live-work-modal.blade.php`.
 class CardQuickStatRow extends StatelessWidget {
   final LiveWorkCardModel card;
@@ -27,7 +33,7 @@ class CardQuickStatRow extends StatelessWidget {
     final (String label1, String val1, IconData icon1) = switch (cardType) {
       CardType.liveWork => (
           context.tr('work_type_upper'),
-          card.workType ?? card.category?.trName(context) ?? cardType.trLabel(context),
+          _nonEmpty(card.workType) ?? card.category?.trName(context) ?? cardType.trLabel(context),
           Icons.work_outline_rounded,
         ),
       CardType.service => (
@@ -37,8 +43,8 @@ class CardQuickStatRow extends StatelessWidget {
         ),
       CardType.transport => (
           context.tr('usage_type_upper'),
-          (card.transportTypeLabel != null && AppLanguage.currentCode == 'en')
-              ? card.transportTypeLabel!
+          (_nonEmpty(card.transportTypeLabel) != null && AppLanguage.currentCode == 'en')
+              ? card.transportTypeLabel!.trim()
               : (card.isTransportCargo ? context.tr('cargo') : context.tr('passenger')),
           card.isTransportCargo ? Icons.local_shipping_outlined : Icons.directions_car_outlined,
         ),
@@ -54,7 +60,7 @@ class CardQuickStatRow extends StatelessWidget {
         ),
       CardType.business => (
           context.tr('store_type_upper'),
-          card.businessType ?? card.category?.trName(context) ?? context.tr('retail_store'),
+          _nonEmpty(card.businessType) ?? card.category?.trName(context) ?? context.tr('retail_store'),
           Icons.storefront_outlined,
         ),
     };
@@ -62,12 +68,12 @@ class CardQuickStatRow extends StatelessWidget {
     final (String label2, String val2, IconData icon2) = switch (cardType) {
       CardType.liveWork => (
           context.tr('service_area_upper'),
-          card.serviceArea ?? card.location ?? context.tr('nearby'),
+          _nonEmpty(card.serviceArea) ?? _nonEmpty(card.location) ?? context.tr('nearby'),
           Icons.location_on_outlined,
         ),
       CardType.service => (
           context.tr('service_area_upper'),
-          card.serviceArea ?? card.location ?? context.tr('local_area'),
+          _nonEmpty(card.serviceArea) ?? _nonEmpty(card.location) ?? context.tr('local_area'),
           Icons.location_on_outlined,
         ),
       CardType.transport => (
@@ -77,27 +83,30 @@ class CardQuickStatRow extends StatelessWidget {
         ),
       CardType.job => (
           context.tr('workplace_upper'),
-          card.isRemote ? context.tr('remote') : (card.location ?? context.tr('on_site')),
+          card.isRemote ? context.tr('remote') : (_nonEmpty(card.location) ?? context.tr('on_site')),
           card.isRemote ? Icons.public_rounded : Icons.location_on_outlined,
         ),
       CardType.freelancer => (
           context.tr('availability_upper'),
-          card.availability != null ? AppLanguage.translateAvailabilityText(card.availability) : context.tr('flexible'),
+          _nonEmpty(card.availability) != null
+              ? AppLanguage.translateAvailabilityText(card.availability)
+              : context.tr('flexible'),
           Icons.schedule_rounded,
         ),
       CardType.business => (
           context.tr('industry_upper'),
-          card.industry ?? card.category?.trName(context) ?? context.tr('local'),
+          _nonEmpty(card.industry) ?? card.category?.trName(context) ?? context.tr('local'),
           Icons.category_outlined,
         ),
     };
 
-    final rateKey = (card.rateType ?? 'hourly').toLowerCase();
+    final rawRate = _nonEmpty(card.rateType);
+    final rateKey = (rawRate ?? 'hourly').toLowerCase();
     final rateLabel = switch (rateKey) {
       'hourly' => context.tr('hourly').toUpperCase(),
       'fixed' => context.tr('fixed_project').toUpperCase(),
       'negotiable' => context.tr('negotiable').toUpperCase(),
-      _ => card.rateType!.toUpperCase(),
+      _ => rawRate!.toUpperCase(),
     };
 
     final (String label3, String val3, IconData icon3) = switch (cardType) {
@@ -110,8 +119,8 @@ class CardQuickStatRow extends StatelessWidget {
         ),
       CardType.service => (
           context.tr('available_days_upper'),
-          card.availableDays ??
-              (card.availability != null
+          _nonEmpty(card.availableDays) ??
+              (_nonEmpty(card.availability) != null
                   ? AppLanguage.translateAvailabilityText(card.availability)
                   : context.tr('available')),
           Icons.calendar_today_outlined,
@@ -123,7 +132,7 @@ class CardQuickStatRow extends StatelessWidget {
         ),
       CardType.job => (
           context.tr('experience_upper'),
-          card.experienceRequired ?? context.tr('any_exp'),
+          _nonEmpty(card.experienceRequired) ?? context.tr('any_exp'),
           Icons.trending_up_rounded,
         ),
       CardType.freelancer => (
@@ -133,19 +142,53 @@ class CardQuickStatRow extends StatelessWidget {
         ),
       CardType.business => (
           context.tr('operating_upper'),
-          card.workingHoursDisplay ?? context.tr('mon_sat_hours_default'),
+          _nonEmpty(card.workingHoursDisplay) ?? context.tr('mon_sat_hours_default'),
           Icons.schedule_rounded,
         ),
     };
 
-    return Row(
-      children: [
-        Expanded(child: _StatTile(label: label1, value: val1, icon: icon1, accent: accent, bg: bg)),
-        const SizedBox(width: 8),
-        Expanded(child: _StatTile(label: label2, value: val2, icon: icon2, accent: accent, bg: bg)),
-        const SizedBox(width: 8),
-        Expanded(child: _StatTile(label: label3, value: val3, icon: icon3, accent: accent, bg: bg)),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 540) {
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _StatTile(label: label1, value: val1, icon: icon1, accent: accent, bg: bg)),
+                const SizedBox(width: 10),
+                Expanded(child: _StatTile(label: label2, value: val2, icon: icon2, accent: accent, bg: bg)),
+                const SizedBox(width: 10),
+                Expanded(child: _StatTile(label: label3, value: val3, icon: icon3, accent: accent, bg: bg)),
+              ],
+            ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _StatTile(label: label1, value: val1, icon: icon1, accent: accent, bg: bg)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _StatTile(label: label2, value: val2, icon: icon2, accent: accent, bg: bg)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            _StatTile(
+              label: label3,
+              value: val3,
+              icon: icon3,
+              accent: accent,
+              bg: bg,
+              isFullWidth: true,
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -156,6 +199,7 @@ class _StatTile extends StatelessWidget {
   final IconData icon;
   final Color accent;
   final Color bg;
+  final bool isFullWidth;
 
   const _StatTile({
     required this.label,
@@ -163,46 +207,90 @@ class _StatTile extends StatelessWidget {
     required this.icon,
     required this.accent,
     required this.bg,
+    this.isFullWidth = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final labelStyle = TextStyle(
+      fontSize: 10,
+      fontWeight: FontWeight.w700,
+      color: AppTheme.textSecondary(context),
+      letterSpacing: 0.4,
+    );
+
+    if (isFullWidth) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppTheme.surface(context),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.border(context)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, size: 17, color: accent),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: labelStyle),
+                  const SizedBox(height: 2),
+                  Text(
+                    value,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.textPrimary(context),
+                      height: 1.25,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppTheme.surface(context),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.border(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
-            child: Icon(icon, size: 15, color: accent),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+                child: Icon(icon, size: 15, color: accent),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(label, style: labelStyle),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.w800,
               color: AppTheme.textPrimary(context),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.textSecondary(context),
-              letterSpacing: 0.4,
+              height: 1.25,
             ),
           ),
         ],
@@ -451,8 +539,12 @@ class CardTypeSpecificationsSection extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                         child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(r.icon, size: 17, color: accent),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Icon(r.icon, size: 17, color: accent),
+                            ),
                             const SizedBox(width: 10),
                             SizedBox(
                               width: 115,

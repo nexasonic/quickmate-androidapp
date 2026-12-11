@@ -2,6 +2,7 @@ import '../models/card_type.dart';
 
 class ApiConfig {
   static const String _originUrl = 'https://demo.nexasonic.com';
+  static const String originUrl = _originUrl;
 
   // Demo Server Endpoints
   static const String baseUrl = '$_originUrl/api/v1';
@@ -22,7 +23,6 @@ class ApiConfig {
   // Live Work & Multi-Card Exploration
   static const String liveWorks = '$baseUrl/cards/live-works';
   static String cardsBrowse(CardType type) => '$baseUrl${type.browsePath}';
-  static String liveWorkDetail(int id) => '$baseUrl/cards/live-work/$id';
   static String cardDetail(String type, int id) {
     final trimmed = type.trim().toLowerCase();
     final parsed = CardType.tryParse(trimmed);
@@ -38,7 +38,6 @@ class ApiConfig {
   static const String recordView = '$baseUrl/cards/view';
 
   // My Cards CRUD (All 6 types + Business Items/Posts)
-  static const String myLiveWorks = '$baseUrl/my-cards?type=live-work';
   static String myCards({CardType? type}) =>
       type == null ? '$baseUrl/my-cards' : '$baseUrl/my-cards?type=${type.apiSlug}';
   static const String createLiveWork = '$baseUrl/my-cards/live-work';
@@ -46,13 +45,10 @@ class ApiConfig {
   static String updateLiveWork(int id) => '$baseUrl/my-cards/live-work/$id';
   static String updateCard(CardType type, int id) =>
       '$baseUrl/my-cards/${type.apiSlug}/$id';
-  static String toggleLiveWorkStatus(int id) => '$baseUrl/my-cards/live-work/$id/status';
   static String toggleCardStatus(CardType type, int id) =>
       '$baseUrl/my-cards/${type.apiSlug}/$id/status';
-  static String bumpLiveWork(int id) => '$baseUrl/my-cards/live-work/$id/bump';
   static String bumpCard(CardType type, int id) =>
       '$baseUrl/my-cards/${type.apiSlug}/$id/bump';
-  static String deleteLiveWork(int id) => '$baseUrl/my-cards/live-work/$id';
   static String deleteCard(CardType type, int id) =>
       '$baseUrl/my-cards/${type.apiSlug}/$id';
   static String deleteCardMedia(int mediaId) => '$baseUrl/my-cards/media/$mediaId';
