@@ -78,7 +78,7 @@ class AboutUsScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
-                        '${context.tr('version')} v1.0.0',
+                        '${context.tr('version')} v2.0.0',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,

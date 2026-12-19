@@ -251,7 +251,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
             left: 0,
             right: 0,
             child: Text(
-              'v1.0.0',
+              'v2.0.0',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 11,
