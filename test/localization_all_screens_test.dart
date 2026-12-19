@@ -242,7 +242,7 @@ class _MockHttpClientRequest implements HttpClientRequest {
         'success': true,
         'data': {
           'referral_code': 'QMHT8PS5',
-          'referral_link': 'https://demo.nexasonic.com/register?ref=QMHT8PS5',
+          'referral_link': 'https://quickmate.nexasonic.com/register?ref=QMHT8PS5',
           'rules': {
             'verification_reward_coins': 10,
             'referral_first_card_reward_coins': 5,

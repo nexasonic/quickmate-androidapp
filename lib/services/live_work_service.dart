@@ -218,6 +218,8 @@ class LiveWorkService {
         'businesses': parseList(data['businesses']),
         'categories': categories,
         'stats': stats,
+        if (data['app_version'] is Map<String, dynamic>)
+          'app_version': data['app_version'] as Map<String, dynamic>,
       };
     }
 

@@ -361,15 +361,15 @@ void main() {
     await tester.pump();
   });
 
-  test('ApiConfig targets demo server endpoints without local IP', () {
-    expect(ApiConfig.baseUrl, 'https://demo.nexasonic.com/api/v1');
-    expect(ApiConfig.storageUrl, 'https://demo.nexasonic.com/storage/');
+  test('ApiConfig targets live production server endpoints without local IP', () {
+    expect(ApiConfig.baseUrl, 'https://quickmate.nexasonic.com/api/v1');
+    expect(ApiConfig.storageUrl, 'https://quickmate.nexasonic.com/storage/');
     expect(ApiConfig.baseUrl.contains('10.0.2.2'), isFalse);
-    expect(ApiConfig.fixImageUrl('/storage/cards/a.png'), 'https://demo.nexasonic.com/storage/cards/a.png');
-    expect(ApiConfig.fixImageUrl('cards/a.png'), 'https://demo.nexasonic.com/storage/cards/a.png');
+    expect(ApiConfig.fixImageUrl('/storage/cards/a.png'), 'https://quickmate.nexasonic.com/storage/cards/a.png');
+    expect(ApiConfig.fixImageUrl('cards/a.png'), 'https://quickmate.nexasonic.com/storage/cards/a.png');
     expect(
-      ApiConfig.fixImageUrl('https://demo.nexasonic.com/storage/cards/a.png'),
-      'https://demo.nexasonic.com/storage/cards/a.png',
+      ApiConfig.fixImageUrl('https://quickmate.nexasonic.com/storage/cards/a.png'),
+      'https://quickmate.nexasonic.com/storage/cards/a.png',
     );
   });
 }

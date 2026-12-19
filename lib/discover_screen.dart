@@ -833,15 +833,15 @@ class DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Widget _buildTypeSpecificListOrGrid(CardType type, List<LiveWorkCardModel> cards) {
-    // 2-column grids for Live Work (priority #1) and Freelancer (web avatar-grid style)
-    if (type == CardType.liveWork || type == CardType.freelancer) {
+    // 2-column grid for Live Work (priority #1); Freelancer now uses the rich full-width card layout
+    if (type == CardType.liveWork) {
       return GridView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         itemCount: cards.length,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
-          childAspectRatio: type == CardType.liveWork ? 0.72 : 0.55,
+          childAspectRatio: 0.72,
           crossAxisSpacing: 14,
           mainAxisSpacing: 14,
         ),

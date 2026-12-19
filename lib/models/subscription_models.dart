@@ -16,6 +16,11 @@ class ActiveSubscriptionInfo {
   final bool adsEnabled;
   final int adsIntervalMinutes;
   final String adsLabel;
+  final String billingType;
+  final bool isRecurring;
+  final bool autoRenew;
+  final String billingProvider;
+  final String billingCycleLabel;
   final Map<String, int> limits;
 
   ActiveSubscriptionInfo({
@@ -34,12 +39,18 @@ class ActiveSubscriptionInfo {
     this.adsEnabled = false,
     this.adsIntervalMinutes = 0,
     this.adsLabel = 'Ad-Free',
+    this.billingType = 'one_time',
+    this.isRecurring = false,
+    this.autoRenew = false,
+    this.billingProvider = 'razorpay',
+    this.billingCycleLabel = 'One-time',
     this.limits = const {},
   });
 
   String get trTitle => AppLanguage.translateSubscriptionTitle(title);
   String get trExpiryLabel => AppLanguage.translateExpiryLabel(expiryLabel);
   String get trAdsLabel => AppLanguage.translateAdsLabel(adsLabel);
+  String get trBillingCycleLabel => AppLanguage.translateBillingCycleLabel(billingCycleLabel, isRecurring: isRecurring);
 
   factory ActiveSubscriptionInfo.fromJson(Map<String, dynamic> json) {
     final rawLimits = json['limits'] as Map<String, dynamic>? ?? {};
@@ -64,6 +75,12 @@ class ActiveSubscriptionInfo {
       adsEnabled: json['ads_enabled'] == true || json['ads_enabled'] == 1,
       adsIntervalMinutes: (json['ads_interval_minutes'] as num?)?.toInt() ?? 0,
       adsLabel: json['ads_label']?.toString() ?? 'Ad-Free',
+      billingType: json['billing_type']?.toString() ?? 'one_time',
+      isRecurring: json['is_recurring'] == true || json['is_recurring'] == 1 || json['billing_type']?.toString() == 'recurring',
+      autoRenew: json['auto_renew'] == true || json['auto_renew'] == 1,
+      billingProvider: json['billing_provider']?.toString() ?? 'razorpay',
+      billingCycleLabel: json['billing_cycle_label']?.toString() ??
+          ((json['is_recurring'] == true || json['billing_type']?.toString() == 'recurring') ? 'Recurring' : 'One-time'),
       limits: parsedLimits,
     );
   }
@@ -85,6 +102,11 @@ class ActiveSubscriptionInfo {
       'ads_enabled': adsEnabled,
       'ads_interval_minutes': adsIntervalMinutes,
       'ads_label': adsLabel,
+      'billing_type': billingType,
+      'is_recurring': isRecurring,
+      'auto_renew': autoRenew,
+      'billing_provider': billingProvider,
+      'billing_cycle_label': billingCycleLabel,
       'limits': limits,
     };
   }
@@ -178,6 +200,13 @@ class SubscriptionPlanItem {
   final bool adsEnabled;
   final int adsIntervalMinutes;
   final String adsLabel;
+  final String billingType;
+  final bool isRecurring;
+  final String recurringInterval;
+  final int recurringIntervalCount;
+  final String billingCycleLabel;
+  final String? googlePlayProductId;
+  final String? googlePlayBasePlanId;
   final bool isFeatured;
   final bool isDefault;
   final bool isCurrent;
@@ -202,6 +231,13 @@ class SubscriptionPlanItem {
     this.adsEnabled = false,
     this.adsIntervalMinutes = 0,
     this.adsLabel = 'Ad-Free',
+    this.billingType = 'one_time',
+    this.isRecurring = false,
+    this.recurringInterval = 'month',
+    this.recurringIntervalCount = 1,
+    this.billingCycleLabel = 'One-time',
+    this.googlePlayProductId,
+    this.googlePlayBasePlanId,
     this.isFeatured = false,
     this.isDefault = false,
     this.isCurrent = false,
@@ -217,6 +253,7 @@ class SubscriptionPlanItem {
   String get trFormattedAmount => AppLanguage.translateAmountLabel(formattedAmount);
   String get trExpiryLabel => AppLanguage.translateExpiryLabel(expiryLabel);
   String get trAdsLabel => AppLanguage.translateAdsLabel(adsLabel);
+  String get trBillingCycleLabel => AppLanguage.translateBillingCycleLabel(billingCycleLabel, isRecurring: isRecurring);
 
   factory SubscriptionPlanItem.fromJson(Map<String, dynamic> json) {
     final rawFeatures = json['features'] as List? ?? [];
@@ -242,6 +279,14 @@ class SubscriptionPlanItem {
       adsEnabled: json['ads_enabled'] == true || json['ads_enabled'] == 1,
       adsIntervalMinutes: (json['ads_interval_minutes'] as num?)?.toInt() ?? 0,
       adsLabel: json['ads_label']?.toString() ?? 'Ad-Free',
+      billingType: json['billing_type']?.toString() ?? 'one_time',
+      isRecurring: json['is_recurring'] == true || json['is_recurring'] == 1 || json['billing_type']?.toString() == 'recurring',
+      recurringInterval: json['recurring_interval']?.toString() ?? 'month',
+      recurringIntervalCount: (json['recurring_interval_count'] as num?)?.toInt() ?? 1,
+      billingCycleLabel: json['billing_cycle_label']?.toString() ??
+          ((json['is_recurring'] == true || json['billing_type']?.toString() == 'recurring') ? 'Recurring' : 'One-time'),
+      googlePlayProductId: _nonEmpty(json['google_play_product_id']),
+      googlePlayBasePlanId: _nonEmpty(json['google_play_base_plan_id']),
       isFeatured: json['is_featured'] == true,
       isDefault: json['is_default'] == true,
       isCurrent: json['is_current'] == true,
@@ -318,6 +363,11 @@ class SubscriptionHistoryItem {
   final int adsIntervalMinutes;
   final String startsAtHuman;
   final String expiresAtHuman;
+  final String billingType;
+  final bool isRecurring;
+  final bool autoRenew;
+  final String billingProvider;
+  final String billingCycleLabel;
 
   SubscriptionHistoryItem({
     required this.id,
@@ -329,6 +379,11 @@ class SubscriptionHistoryItem {
     required this.adsIntervalMinutes,
     required this.startsAtHuman,
     required this.expiresAtHuman,
+    this.billingType = 'one_time',
+    this.isRecurring = false,
+    this.autoRenew = false,
+    this.billingProvider = 'razorpay',
+    this.billingCycleLabel = 'One-time',
   });
 
   String get trPlanTitle => AppLanguage.translateSubscriptionTitle(planTitle);
@@ -336,6 +391,7 @@ class SubscriptionHistoryItem {
   String get trStatus => AppLanguage.translateSubStatus(status);
   String get trStartsAtHuman => AppLanguage.translateHumanTime(startsAtHuman);
   String get trExpiresAtHuman => AppLanguage.translateHumanTime(expiresAtHuman);
+  String get trBillingCycleLabel => AppLanguage.translateBillingCycleLabel(billingCycleLabel, isRecurring: isRecurring);
 
   factory SubscriptionHistoryItem.fromJson(Map<String, dynamic> json) {
     return SubscriptionHistoryItem(
@@ -348,6 +404,12 @@ class SubscriptionHistoryItem {
       adsIntervalMinutes: (json['ads_interval_minutes'] as num?)?.toInt() ?? 0,
       startsAtHuman: json['starts_at_human']?.toString() ?? '',
       expiresAtHuman: json['expires_at_human']?.toString() ?? 'No Expiry',
+      billingType: json['billing_type']?.toString() ?? 'one_time',
+      isRecurring: json['is_recurring'] == true || json['is_recurring'] == 1 || json['billing_type']?.toString() == 'recurring',
+      autoRenew: json['auto_renew'] == true || json['auto_renew'] == 1,
+      billingProvider: json['billing_provider']?.toString() ?? 'razorpay',
+      billingCycleLabel: json['billing_cycle_label']?.toString() ??
+          ((json['is_recurring'] == true || json['billing_type']?.toString() == 'recurring') ? 'Recurring' : 'One-time'),
     );
   }
 }
@@ -358,8 +420,11 @@ class SubscriptionTransactionItem {
   final double amount;
   final String currency;
   final String status;
+  final String billingProvider;
   final String? razorpayOrderId;
   final String? razorpayPaymentId;
+  final String? googlePlayOrderId;
+  final String? googlePlayProductId;
   final String createdAtHuman;
 
   SubscriptionTransactionItem({
@@ -368,8 +433,11 @@ class SubscriptionTransactionItem {
     required this.amount,
     required this.currency,
     required this.status,
+    this.billingProvider = 'razorpay',
     this.razorpayOrderId,
     this.razorpayPaymentId,
+    this.googlePlayOrderId,
+    this.googlePlayProductId,
     required this.createdAtHuman,
   });
 
@@ -384,11 +452,19 @@ class SubscriptionTransactionItem {
       amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
       currency: json['currency']?.toString() ?? 'INR',
       status: json['status']?.toString() ?? 'pending',
-      razorpayOrderId: json['razorpay_order_id']?.toString(),
-      razorpayPaymentId: json['razorpay_payment_id']?.toString(),
+      billingProvider: json['billing_provider']?.toString() ?? 'razorpay',
+      razorpayOrderId: _nonEmpty(json['razorpay_order_id']),
+      razorpayPaymentId: _nonEmpty(json['razorpay_payment_id']),
+      googlePlayOrderId: _nonEmpty(json['google_play_order_id']),
+      googlePlayProductId: _nonEmpty(json['google_play_product_id']),
       createdAtHuman: json['created_at_human']?.toString() ?? '',
     );
   }
+}
+
+String? _nonEmpty(dynamic raw) {
+  final trimmed = raw?.toString().trim() ?? '';
+  return trimmed.isEmpty ? null : trimmed;
 }
 
 class SubscriptionHistoryData {

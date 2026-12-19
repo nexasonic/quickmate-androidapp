@@ -68,7 +68,8 @@ class _SignupScreenState extends State<SignupScreen> {
     });
 
     if (response.success) {
-      if (Navigator.canPop(context)) {
+      final needsRoleSelection = AuthService.getStoredUser()?.roleSelected == false;
+      if (!needsRoleSelection && Navigator.canPop(context)) {
         Navigator.pop(context, true);
       } else {
         Navigator.pushAndRemoveUntil(

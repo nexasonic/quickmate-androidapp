@@ -216,7 +216,7 @@ class _MockHttpClientRequest implements HttpClientRequest {
         'message': 'Referral code created successfully.',
         'data': {
           'referral_code': 'QM9K4P2X',
-          'referral_link': 'https://demo.nexasonic.com/register?ref=QM9K4P2X',
+          'referral_link': 'https://quickmate.nexasonic.com/register?ref=QM9K4P2X',
         },
       };
     } else if (path.endsWith('/referrals')) {
@@ -225,7 +225,7 @@ class _MockHttpClientRequest implements HttpClientRequest {
         'data': {
           'referral_code': state.referralCode,
           'referral_link': state.referralCode != null
-              ? 'https://demo.nexasonic.com/register?ref=${state.referralCode}'
+              ? 'https://quickmate.nexasonic.com/register?ref=${state.referralCode}'
               : null,
           'rules': {
             'verification_reward_coins': 10,
@@ -469,7 +469,7 @@ void main() {
     expect(assetData.lengthInBytes, greaterThan(1000));
 
     final fallbackLink = ReferralService.resolveReferralLink('QMHT8PS5', null);
-    expect(fallbackLink, 'https://demo.nexasonic.com/register?ref=QMHT8PS5');
+    expect(fallbackLink, 'https://quickmate.nexasonic.com/register?ref=QMHT8PS5');
 
     final msg = ReferralService.buildShareMessage(
       code: 'QMHT8PS5',
@@ -526,7 +526,7 @@ void main() {
       expect(sharedBytes!.length, greaterThan(1000));
       expect(params.text, contains('Introducing Quickmate!'));
       expect(params.text, contains('QMHT8PS5'));
-      expect(params.text, contains('https://demo.nexasonic.com/register?ref=QMHT8PS5'));
+      expect(params.text, contains('https://quickmate.nexasonic.com/register?ref=QMHT8PS5'));
       expect(params.sharePositionOrigin, isNotNull);
     }
   });

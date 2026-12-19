@@ -59,6 +59,28 @@ class SubscriptionService {
     return response;
   }
 
+  static Future<ApiResponse> verifyGooglePlayPurchase({
+    required int planId,
+    required String productId,
+    required String purchaseToken,
+    String? orderId,
+  }) async {
+    final response = await ApiService.post(
+      ApiConfig.verifyGooglePlaySubscription,
+      body: {
+        'plan_id': planId,
+        'product_id': productId,
+        'purchase_token': purchaseToken,
+        if (orderId != null && orderId.isNotEmpty) 'order_id': orderId,
+      },
+    );
+    if (response.success && response.data is Map<String, dynamic>) {
+      final data = response.data as Map<String, dynamic>;
+      await _syncStoredSubscription(data['active_subscription']);
+    }
+    return response;
+  }
+
   static Future<SubscriptionHistoryData?> fetchHistory() async {
     final response = await ApiService.get(ApiConfig.subscriptionHistory);
     if (response.success && response.data is Map<String, dynamic>) {

@@ -57,12 +57,14 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     if (response.success) {
-      if (Navigator.canPop(context)) {
+      final needsRoleSelection = AuthService.getStoredUser()?.roleSelected == false;
+      if (!needsRoleSelection && Navigator.canPop(context)) {
         Navigator.pop(context, true);
       } else {
-        Navigator.pushReplacement(
+        Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (context) => const HomeScreen()),
+          (route) => false,
         );
       }
     } else {
@@ -92,12 +94,14 @@ class _LoginScreenState extends State<LoginScreen> {
       if (response == null) return;
 
       if (response.success) {
-        if (Navigator.canPop(context)) {
+        final needsRoleSelection = AuthService.getStoredUser()?.roleSelected == false;
+        if (!needsRoleSelection && Navigator.canPop(context)) {
           Navigator.pop(context, true);
         } else {
-          Navigator.pushReplacement(
+          Navigator.pushAndRemoveUntil(
             context,
             MaterialPageRoute(builder: (context) => const HomeScreen()),
+            (route) => false,
           );
         }
       } else {

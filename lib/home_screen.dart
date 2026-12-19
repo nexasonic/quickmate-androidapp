@@ -15,6 +15,7 @@ import 'models/live_work_card_model.dart';
 import 'models/user_model.dart';
 import 'services/ads_service.dart';
 import 'services/announcement_service.dart';
+import 'services/app_update_service.dart';
 import 'services/auth_service.dart';
 import 'services/chat_notification_service.dart';
 import 'services/chat_service.dart';
@@ -53,6 +54,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _isLoading = true;
   bool _hasLoadedInitialHome = false;
   bool _hasPromptedRoleSelection = false;
+  int? _promptedRoleUserId;
   bool _startupPromptsFinished = false;
   bool _isAnnouncementCheckInFlight = false;
   int? _checkedAnnouncementForUserId;
@@ -151,6 +153,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _refreshUnreadChatCount();
+      if (mounted) {
+        unawaited(AppUpdateService.checkForUpdate(context));
+      }
       if (mounted && _hasLoadedInitialHome) {
         _refreshHomeFeedInBackground();
       }
@@ -286,15 +291,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (!AuthService.isLoggedIn()) {
         _currentUser = null;
         _checkedAnnouncementForUserId = null;
+        _hasPromptedRoleSelection = false;
+        _promptedRoleUserId = null;
       } else {
         final latestUser = AuthService.getStoredUser();
         if (latestUser != null && latestUser.id != _currentUser?.id) {
           _currentUser = latestUser;
           _checkedAnnouncementForUserId = null;
+          _hasPromptedRoleSelection = false;
+          _promptedRoleUserId = null;
         }
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
+          _maybePromptHomeRoleSelection();
           _maybeShowPendingAnnouncement();
         }
       });
@@ -378,25 +388,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _hasLoadedInitialHome = true;
     });
 
-    if (AuthService.isLoggedIn() &&
-        _currentUser != null &&
-        !_currentUser!.roleSelected &&
-        !_hasPromptedRoleSelection) {
-      _hasPromptedRoleSelection = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _showRoleSelectionDialog();
-        }
-      });
-    } else if (AuthService.isLoggedIn() &&
-        _currentUser != null &&
-        _currentUser!.roleSelected) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _maybeShowPendingAnnouncement();
-        }
-      });
+    final appVersionPayload = homeData['app_version'] as Map<String, dynamic>?;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        AppUpdateService.checkForUpdate(
+          context,
+          appVersionPayload: appVersionPayload,
+        ),
+      );
+      _maybePromptHomeRoleSelection();
+      if (AuthService.isLoggedIn() &&
+          _currentUser != null &&
+          _currentUser!.roleSelected) {
+        _maybeShowPendingAnnouncement();
+      }
+    });
+  }
+
+  void _maybePromptHomeRoleSelection() {
+    if (!mounted || _selectedIndex != 0 || !_hasLoadedInitialHome) return;
+    if (!AuthService.isLoggedIn()) {
+      _hasPromptedRoleSelection = false;
+      _promptedRoleUserId = null;
+      return;
     }
+    final user = _currentUser ?? AuthService.getStoredUser();
+    if (user == null || user.roleSelected) return;
+    if (_promptedRoleUserId != user.id) {
+      _hasPromptedRoleSelection = false;
+    }
+    if (_hasPromptedRoleSelection) return;
+    _hasPromptedRoleSelection = true;
+    _promptedRoleUserId = user.id;
+    _showRoleSelectionDialog();
   }
 
   Future<void> _showRoleSelectionDialog() async {
@@ -1064,7 +1089,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   double _homeSectionHeight(CardType type) {
     return switch (type) {
       CardType.liveWork => 245,
-      CardType.freelancer => 290,
+      CardType.freelancer => 342,
       CardType.service => 332,
       CardType.transport => 338,
       CardType.job => 352,
@@ -1183,7 +1208,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
               final item = visible[index];
-              final isCompactGridTile = type == CardType.freelancer || type == CardType.liveWork;
+              final isCompactGridTile = type == CardType.liveWork;
               return SizedBox(
                 width: isCompactGridTile ? 195 : 310,
                 height: sectionHeight,

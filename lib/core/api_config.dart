@@ -1,10 +1,10 @@
 import '../models/card_type.dart';
 
 class ApiConfig {
-  static const String _originUrl = 'https://demo.nexasonic.com';
+  static const String _originUrl = 'https://quickmate.nexasonic.com';
   static const String originUrl = _originUrl;
 
-  // Demo Server Endpoints
+  // Live Production Server Endpoints
   static const String baseUrl = '$_originUrl/api/v1';
   static const String storageUrl = '$_originUrl/storage/';
 
@@ -17,6 +17,7 @@ class ApiConfig {
   static const String connectSocial = '$baseUrl/auth/connect-social';
 
   // Home & Feed
+  static const String appConfig = '$baseUrl/app-config';
   static const String home = '$baseUrl/home';
   static const String categories = '$baseUrl/categories';
 
@@ -88,11 +89,12 @@ class ApiConfig {
   static const String referrals = '$baseUrl/referrals';
   static const String generateReferralCode = '$baseUrl/referrals/generate-code';
 
-  // Subscriptions & Razorpay Checkout
+  // Subscriptions & Dual Billing (Google Play on Mobile, Razorpay on Web)
   static const String subscriptions = '$baseUrl/subscriptions';
   static const String subscribeFree = '$baseUrl/subscriptions/subscribe';
   static const String initiateSubscription = '$baseUrl/subscriptions/initiate';
   static const String verifySubscription = '$baseUrl/subscriptions/verify';
+  static const String verifyGooglePlaySubscription = '$baseUrl/subscriptions/verify-google-play';
   static const String subscriptionHistory = '$baseUrl/subscriptions/history';
 
   // Admin Announcements & Notices
@@ -128,7 +130,7 @@ class ApiConfig {
   static const String blockedUsers = '$baseUrl/chat/blocked-users';
   static const String unreadChatCount = '$baseUrl/chat/unread-count';
 
-  // Helper to normalize relative image URLs to demo server storage
+  // Helper to normalize relative image URLs to server storage
   static String fixImageUrl(String? url) {
     if (url == null || url.isEmpty) return '';
     var formatted = url.trim();

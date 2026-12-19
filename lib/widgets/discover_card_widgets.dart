@@ -1097,7 +1097,7 @@ class DiscoverJobCard extends StatelessWidget {
   }
 }
 
-/// 5. Freelancer Card (2-col top-banner talent tile, Purple #7c3aed)
+/// 5. Freelancer Card (Full-width informative talent card, Purple #7c3aed)
 class DiscoverFreelancerCard extends StatelessWidget {
   final LiveWorkCardModel item;
   final VoidCallback onBookmarkTap;
@@ -1118,17 +1118,23 @@ class DiscoverFreelancerCard extends StatelessWidget {
     final name = item.user?.name ?? context.tr('freelancer');
     final skills = item.skills.isNotEmpty ? item.skills : item.tags;
     final allowMessages = item.user?.allowMessages ?? true;
+    final isOnline = item.user?.isOnline ?? item.isActive;
+    final displayRating = item.reviewsCount > 0 ? item.rating : 0.0;
+    final locationSummary = item.getTrLocationSummary(
+      context,
+      PresenceService.currentLatitude,
+      PresenceService.currentLongitude,
+    );
 
-    return Container(
-      decoration: _cardBoxDecoration(context),
-      child: Column(
+    return _UniformHeightCardShell(
+      body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Stack(
             children: [
               _CardNetworkBanner(
                 imageUrl: image,
-                height: 84,
+                height: 114,
                 fallbackIcon: Icons.workspace_premium_rounded,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
                 showBottomScrim: true,
@@ -1138,205 +1144,268 @@ class DiscoverFreelancerCard extends StatelessWidget {
                     : const [Color(0xFFF5F3FF), Color(0xFFEDE9FE)],
               ),
               Positioned(
-                top: 7,
-                left: 7,
-                right: 40,
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: accent,
-                      borderRadius: BorderRadius.circular(10),
+                top: 9,
+                left: 9,
+                right: 48,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: accent,
+                          borderRadius: BorderRadius.circular(10),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.16),
+                              blurRadius: 4,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        child: Text(
+                          item.getTrExpertiseLevelDisplay(context),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
                     ),
-                    child: Text(
-                      item.getTrExpertiseLevelDisplay(context),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.bold),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: isOnline
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFF334155).withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                isOnline ? context.tr('online') : item.getTrFormattedLastSeen(context),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
               Positioned(
-                top: 7,
-                right: 7,
+                top: 9,
+                right: 9,
                 child: _BookmarkHeartButton(
                   isFavorite: item.isFavorite,
                   onTap: onBookmarkTap,
-                  size: 14,
                 ),
               ),
               Positioned(
-                bottom: 6,
-                left: 7,
-                right: 7,
-                child: Align(
-                  alignment: Alignment.bottomLeft,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF0F172A).withValues(alpha: 0.92)
-                          : const Color(0xFFF5F3FF).withValues(alpha: 0.96),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFDDD6FE)),
-                    ),
-                    child: Text(
-                      item.getTrFormattedPrice(context),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w900,
-                        color: isDark ? const Color(0xFFC084FC) : accent,
+                bottom: 9,
+                left: 9,
+                right: 9,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    if (item.useLiveLocation)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.94),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.my_location_rounded, size: 10, color: Colors.white),
+                            const SizedBox(width: 4),
+                            Text(
+                              context.tr('live_gps_prefix'),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      const SizedBox.shrink(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF0F172A).withValues(alpha: 0.92)
+                            : Colors.white.withValues(alpha: 0.96),
+                        borderRadius: BorderRadius.circular(9),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.14),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Text(
+                        item.getTrFormattedPrice(context),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isDark ? const Color(0xFFC084FC) : accent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ],
           ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(
-                    child: SingleChildScrollView(
-                      physics: const NeverScrollableScrollPhysics(),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              UserAvatar(imageUrl: item.user?.avatarUrl, radius: 13, fallbackIconSize: 13),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w800,
-                                              color: AppTheme.textPrimary(context),
-                                            ),
-                                          ),
-                                        ),
-                                        if (item.user?.isVerified == true) ...[
-                                          const SizedBox(width: 3),
-                                          const Icon(Icons.verified_rounded, size: 11, color: accent),
-                                        ],
-                                      ],
-                                    ),
-                                    Row(
-                                      children: [
-                                        const Icon(Icons.star_rounded, size: 11, color: Color(0xFFF59E0B)),
-                                        Text(
-                                          ' ${item.rating.toStringAsFixed(1)} (${item.reviewsCount})',
-                                          style: TextStyle(fontSize: 9, color: AppTheme.textSecondary(context)),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            item.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.textPrimary(context),
-                              height: 1.2,
-                            ),
-                          ),
-                          if (item.isRemote || skills.isNotEmpty) ...[
-                            const SizedBox(height: 5),
-                            Wrap(
-                              spacing: 4,
-                              runSpacing: 4,
-                              children: [
-                                if (item.isRemote)
-                                  _MetaTagPill(
-                                    label: context.tr('remote'),
-                                    bgColor: const Color(0xFFEFF6FF),
-                                    textColor: const Color(0xFF2563EB),
-                                    fontSize: 8.5,
-                                  ),
-                                ...skills.take(2).map((s) => _SmallChipTag(label: s, fontSize: 8.5)),
-                                if (skills.length > 2)
-                                  _SmallChipTag(label: '+${skills.length - 2}', fontSize: 8.5),
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.location_on_outlined, size: 11, color: accent),
-                          const SizedBox(width: 2),
-                          Expanded(
-                            child: Text(
-                              item.location ?? item.user?.location ?? context.tr('near_you'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 9.5, color: AppTheme.textSecondary(context)),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 28,
-                        child: ElevatedButton.icon(
-                          onPressed: allowMessages ? onChatTap : null,
-                          icon: Icon(
-                            allowMessages ? Icons.chat_bubble_outline_rounded : Icons.comments_disabled_rounded,
-                            size: 12,
-                          ),
-                          label: Text(
-                            allowMessages ? context.tr('chat') : context.tr('messages_off'),
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: accent,
-                            foregroundColor: Colors.white,
-                            disabledBackgroundColor: Colors.grey.shade400,
-                            disabledForegroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 11, 14, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.textPrimary(context),
                         ),
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                    _MetaTagPill(
+                      icon: item.isRemote ? Icons.laptop_mac_rounded : Icons.location_city_rounded,
+                      label: item.isRemote ? context.tr('remote') : context.tr('on_site'),
+                      bgColor: item.isRemote ? const Color(0xFFEFF6FF) : const Color(0xFFF5F3FF),
+                      textColor: item.isRemote ? const Color(0xFF2563EB) : accent,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  children: [
+                    UserAvatar(
+                      imageUrl: item.user?.avatarUrl,
+                      radius: 10,
+                      fallbackIconSize: 11,
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.textSecondary(context),
+                        ),
+                      ),
+                    ),
+                    if (item.user?.isVerified == true) ...[
+                      const SizedBox(width: 3),
+                      const Icon(Icons.verified_rounded, size: 13, color: accent),
+                    ],
+                    const SizedBox(width: 6),
+                    const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF59E0B)),
+                    Text(
+                      ' ${displayRating.toStringAsFixed(1)} (${item.reviewsCount})',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.textPrimary(context),
+                      ),
+                    ),
+                  ],
+                ),
+                if (item.category != null || skills.isNotEmpty) ...[
+                  const SizedBox(height: 7),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 5,
+                    children: [
+                      if (item.category != null)
+                        _MetaTagPill(
+                          label: item.category!.trName(context),
+                          bgColor: const Color(0xFFF5F3FF),
+                          textColor: accent,
+                        ),
+                      ...skills.take(3).map((s) => _SmallChipTag(label: s)),
+                      if (skills.length > 3) _SmallChipTag(label: '+${skills.length - 3}'),
                     ],
                   ),
                 ],
-              ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(
+                      item.useLiveLocation ? Icons.my_location_rounded : Icons.location_on_outlined,
+                      size: 12,
+                      color: item.useLiveLocation ? const Color(0xFF10B981) : accent,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        item.useLiveLocation
+                            ? '${context.tr('live_gps_prefix')} • $locationSummary'
+                            : locationSummary,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textSecondary(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ],
+      ),
+      footer: _CardActionFooter(
+        updatedText: item.getTrFormattedTimeAgo(context),
+        viewsCount: item.viewsCount,
+        accent: accent,
+        allowMessages: allowMessages,
+        onChatTap: onChatTap,
       ),
     );
   }
@@ -1760,12 +1829,10 @@ class _CardNetworkBanner extends StatelessWidget {
 class _BookmarkHeartButton extends StatelessWidget {
   final bool isFavorite;
   final VoidCallback onTap;
-  final double size;
 
   const _BookmarkHeartButton({
     required this.isFavorite,
     required this.onTap,
-    this.size = 16,
   });
 
   @override
@@ -1787,7 +1854,7 @@ class _BookmarkHeartButton extends StatelessWidget {
         ),
         child: Icon(
           isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-          size: size,
+          size: 16,
           color: isFavorite ? Colors.red : AppTheme.textPrimary(context),
         ),
       ),
@@ -1855,14 +1922,12 @@ class _MetaTagPill extends StatelessWidget {
   final String label;
   final Color bgColor;
   final Color textColor;
-  final double fontSize;
 
   const _MetaTagPill({
     this.icon,
     required this.label,
     required this.bgColor,
     required this.textColor,
-    this.fontSize = 10,
   });
 
   @override
@@ -1877,7 +1942,7 @@ class _MetaTagPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: fontSize + 1, color: textColor),
+            Icon(icon, size: 11, color: textColor),
             const SizedBox(width: 4),
           ],
           Flexible(
@@ -1886,7 +1951,7 @@ class _MetaTagPill extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: fontSize,
+                fontSize: 10,
                 fontWeight: FontWeight.w700,
                 color: textColor,
               ),
@@ -1900,9 +1965,8 @@ class _MetaTagPill extends StatelessWidget {
 
 class _SmallChipTag extends StatelessWidget {
   final String label;
-  final double fontSize;
 
-  const _SmallChipTag({required this.label, this.fontSize = 9.5});
+  const _SmallChipTag({required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -1916,7 +1980,7 @@ class _SmallChipTag extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          fontSize: fontSize,
+          fontSize: 9.5,
           fontWeight: FontWeight.w600,
           color: AppTheme.textSecondary(context),
         ),

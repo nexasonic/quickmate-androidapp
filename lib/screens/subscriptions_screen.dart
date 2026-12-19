@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:razorpay_flutter/razorpay_flutter.dart';
-import '../core/api_config.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
+
 import '../core/app_dialogs.dart';
 import '../core/app_language.dart';
 import '../core/app_theme.dart';
 import '../login_screen.dart';
 import '../models/subscription_models.dart';
 import '../services/auth_service.dart';
+import '../services/play_billing_service.dart';
 import '../services/subscription_service.dart';
 
 class SubscriptionsScreen extends StatefulWidget {
@@ -21,15 +24,16 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
   bool _isProcessing = false;
   SubscriptionOverview? _overview;
   int? _pendingPlanId;
-  late Razorpay _razorpay;
+  bool _restoreRequested = false;
+  List<ProductDetails> _storeProducts = [];
+  late final PlayBillingClient _billingClient;
+  StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
 
   @override
   void initState() {
     super.initState();
-    _razorpay = Razorpay();
-    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
-    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
-    _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
+    _billingClient = PlayBillingService.client;
+    _listenToPurchaseStream();
 
     if (AuthService.isLoggedIn()) {
       _loadOverview();
@@ -40,36 +44,191 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
 
   @override
   void dispose() {
-    _razorpay.clear();
+    _purchaseSubscription?.cancel();
     super.dispose();
+  }
+
+  void _listenToPurchaseStream() {
+    try {
+      _purchaseSubscription = _billingClient.purchaseStream.listen(
+        _handlePurchaseUpdates,
+        onError: (Object error) {
+          if (!mounted) return;
+          setState(() {
+            _isProcessing = false;
+            _pendingPlanId = null;
+            _restoreRequested = false;
+          });
+          AppDialogs.showToastModal(
+            context,
+            message: context.tr('payment_not_completed'),
+            icon: Icons.error_outline_rounded,
+            iconColor: Colors.redAccent,
+          );
+        },
+      );
+    } catch (_) {
+      // Safe no-op in headless widget test environments without platform channels.
+    }
   }
 
   Future<void> _loadOverview() async {
     setState(() => _isLoading = true);
     final data = await SubscriptionService.fetchOverview();
     if (!mounted) return;
+
+    await _loadPlayStoreProducts(data);
+    if (!mounted) return;
+
     setState(() {
       _overview = data;
       _isLoading = false;
     });
   }
 
-  Future<void> _handlePaymentSuccess(PaymentSuccessResponse response) async {
-    final planId = _pendingPlanId;
-    if (planId == null) return;
+  Future<void> _loadPlayStoreProducts(SubscriptionOverview? overview) async {
+    final available = await _billingClient.isAvailable();
+    if (!mounted) return;
 
-    setState(() => _isProcessing = true);
-    final verifyRes = await SubscriptionService.verifyPayment(
+    if (!available || overview == null) {
+      _storeProducts = [];
+      return;
+    }
+
+    final productIds = overview.plans
+        .where((p) => !p.isFree && (p.googlePlayProductId?.isNotEmpty ?? false))
+        .map((p) => p.googlePlayProductId!)
+        .toSet();
+
+    if (productIds.isEmpty) {
+      _storeProducts = [];
+      return;
+    }
+
+    try {
+      final response = await _billingClient.queryProductDetails(productIds);
+      if (!mounted) return;
+      _storeProducts = response.productDetails;
+    } catch (_) {
+      _storeProducts = [];
+    }
+  }
+
+  Future<void> _handlePurchaseUpdates(List<PurchaseDetails> purchases) async {
+    if (purchases.isEmpty && _restoreRequested && mounted) {
+      setState(() {
+        _isProcessing = false;
+        _restoreRequested = false;
+      });
+      AppDialogs.showToastModal(
+        context,
+        message: context.tr('no_restorable_purchases'),
+        icon: Icons.info_outline_rounded,
+        iconColor: Colors.orange,
+      );
+      return;
+    }
+
+    for (final purchase in purchases) {
+      if (!mounted) return;
+
+      switch (purchase.status) {
+        case PurchaseStatus.pending:
+          setState(() => _isProcessing = true);
+          AppDialogs.showToastModal(
+            context,
+            message: context.tr('play_purchase_pending'),
+            icon: Icons.hourglass_top_rounded,
+            iconColor: Colors.orange,
+          );
+          break;
+
+        case PurchaseStatus.canceled:
+          if (purchase.pendingCompletePurchase) {
+            await _billingClient.completePurchase(purchase);
+          }
+          if (!mounted) return;
+          setState(() {
+            _isProcessing = false;
+            _pendingPlanId = null;
+            _restoreRequested = false;
+          });
+          AppDialogs.showToastModal(
+            context,
+            message: context.tr('play_purchase_cancelled'),
+            icon: Icons.cancel_outlined,
+            iconColor: Colors.orange,
+          );
+          break;
+
+        case PurchaseStatus.error:
+          if (purchase.pendingCompletePurchase) {
+            await _billingClient.completePurchase(purchase);
+          }
+          if (!mounted) return;
+          setState(() {
+            _isProcessing = false;
+            _pendingPlanId = null;
+            _restoreRequested = false;
+          });
+          AppDialogs.showToastModal(
+            context,
+            message: purchase.error?.message.isNotEmpty == true
+                ? purchase.error!.message
+                : context.tr('payment_not_completed'),
+            icon: Icons.error_outline_rounded,
+            iconColor: Colors.redAccent,
+          );
+          break;
+
+        case PurchaseStatus.purchased:
+        case PurchaseStatus.restored:
+          await _verifyAndCompletePlayPurchase(purchase);
+          break;
+      }
+    }
+  }
+
+  Future<void> _verifyAndCompletePlayPurchase(PurchaseDetails purchase) async {
+    final planId = _resolvePlanIdForPurchase(purchase);
+    if (planId == null) {
+      if (!mounted) return;
+      setState(() {
+        _isProcessing = false;
+        _pendingPlanId = null;
+        _restoreRequested = false;
+      });
+      AppDialogs.showToastModal(
+        context,
+        message: context.tr('play_product_not_configured'),
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
+      return;
+    }
+
+    if (mounted) {
+      setState(() => _isProcessing = true);
+    }
+
+    final verifyRes = await SubscriptionService.verifyGooglePlayPurchase(
       planId: planId,
-      paymentId: response.paymentId ?? '',
-      orderId: response.orderId,
-      signature: response.signature,
+      productId: purchase.productID,
+      purchaseToken: purchase.verificationData.serverVerificationData,
+      orderId: purchase.purchaseID,
     );
+
+    if (verifyRes.success && purchase.pendingCompletePurchase) {
+      try {
+        await _billingClient.completePurchase(purchase);
+      } catch (_) {}
+    }
 
     if (!mounted) return;
     setState(() {
       _isProcessing = false;
       _pendingPlanId = null;
+      _restoreRequested = false;
     });
 
     await _loadOverview();
@@ -79,7 +238,9 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       AppDialogs.showSuccessModal(
         context,
         title: context.tr('subscription_activated'),
-        message: verifyRes.message,
+        message: verifyRes.message.isNotEmpty
+            ? verifyRes.message
+            : context.tr('play_purchase_verified'),
       );
     } else {
       AppDialogs.showToastModal(
@@ -93,22 +254,54 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     }
   }
 
-  void _handlePaymentError(PaymentFailureResponse response) {
-    if (!mounted) return;
-    setState(() {
-      _isProcessing = false;
-      _pendingPlanId = null;
-    });
-    AppDialogs.showToastModal(
-      context,
-      message: context.tr('payment_not_completed'),
-      icon: Icons.error_outline_rounded,
-      iconColor: Colors.redAccent,
-    );
+  int? _resolvePlanIdForPurchase(PurchaseDetails purchase) {
+    if (_pendingPlanId != null) return _pendingPlanId;
+    final plans = _overview?.plans ?? const <SubscriptionPlanItem>[];
+    for (final plan in plans) {
+      if (plan.googlePlayProductId?.trim() == purchase.productID.trim()) {
+        return plan.id;
+      }
+    }
+    return null;
   }
 
-  void _handleExternalWallet(ExternalWalletResponse response) {
-    debugPrint('External wallet selected: ${response.walletName}');
+  Future<void> _handleRestorePurchases() async {
+    if (_isProcessing) return;
+    final available = await _billingClient.isAvailable();
+    if (!mounted) return;
+    if (!available) {
+      AppDialogs.showToastModal(
+        context,
+        message: context.tr('play_store_unavailable'),
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
+      return;
+    }
+
+    setState(() {
+      _isProcessing = true;
+      _restoreRequested = true;
+    });
+
+    try {
+      final user = AuthService.getStoredUser();
+      await _billingClient.restorePurchases(
+        applicationUserName: user != null ? '${user.id}' : null,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isProcessing = false;
+        _restoreRequested = false;
+      });
+      AppDialogs.showToastModal(
+        context,
+        message: context.tr('no_restorable_purchases'),
+        icon: Icons.info_outline_rounded,
+        iconColor: Colors.orange,
+      );
+    }
   }
 
   Future<void> _handleSelectPlan(SubscriptionPlanItem plan) async {
@@ -138,74 +331,76 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       return;
     }
 
+    final productId = plan.googlePlayProductId?.trim() ?? '';
+    if (productId.isEmpty) {
+      AppDialogs.showToastModal(
+        context,
+        message: context.tr('play_product_not_configured'),
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
+      return;
+    }
+
+    final available = await _billingClient.isAvailable();
+    if (!mounted) return;
+    if (!available) {
+      AppDialogs.showToastModal(
+        context,
+        message: context.tr('play_store_unavailable'),
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
+      return;
+    }
+
     setState(() {
       _isProcessing = true;
       _pendingPlanId = plan.id;
     });
 
-    final initRes = await SubscriptionService.initiatePayment(plan.id);
-    if (!mounted) return;
+    ProductDetails? storeProduct = PlayBillingService.resolveProductForPlan(_storeProducts, plan);
+    if (storeProduct == null) {
+      try {
+        final response = await _billingClient.queryProductDetails({productId});
+        if (!mounted) return;
+        if (response.productDetails.isNotEmpty) {
+          _storeProducts = {
+            ..._storeProducts,
+            ...response.productDetails,
+          }.toList();
+          storeProduct = PlayBillingService.resolveProductForPlan(_storeProducts, plan);
+        }
+      } catch (_) {}
+    }
 
-    if (!initRes.success || initRes.data is! Map<String, dynamic>) {
+    if (storeProduct == null) {
+      if (!mounted) return;
       setState(() {
         _isProcessing = false;
         _pendingPlanId = null;
       });
       AppDialogs.showToastModal(
         context,
-        message: initRes.message.isNotEmpty
-            ? initRes.message
-            : context.tr('payment_not_completed'),
+        message: context.tr('play_product_not_found'),
         icon: Icons.error_outline_rounded,
         iconColor: Colors.redAccent,
       );
       return;
     }
 
-    final data = initRes.data as Map<String, dynamic>;
-    final keyId = data['key_id']?.toString().trim() ?? '';
-    final orderId = data['order_id']?.toString() ?? '';
-    final amountPaise = (data['amount'] as num?)?.toInt() ?? (plan.amount * 100).round();
-    final currency = data['currency']?.toString() ?? 'INR';
-    final userMap = data['user'] is Map<String, dynamic>
-        ? data['user'] as Map<String, dynamic>
-        : <String, dynamic>{};
-
-    if (keyId.isEmpty) {
-      setState(() {
-        _isProcessing = false;
-        _pendingPlanId = null;
-      });
-      AppDialogs.showToastModal(
-        context,
-        message: context.tr('razorpay_key_missing'),
-        icon: Icons.error_outline_rounded,
-        iconColor: Colors.redAccent,
-      );
-      return;
-    }
-
-    final options = <String, dynamic>{
-      'key': keyId,
-      'amount': amountPaise,
-      'currency': currency,
-      'name': ApiConfig.payeeName,
-      'description': context.trParams('plan_subscription_desc', {'plan': plan.trTitle}),
-      if (orderId.isNotEmpty) 'order_id': orderId,
-      'prefill': {
-        'name': userMap['name']?.toString() ?? '',
-        'email': userMap['email']?.toString() ?? '',
-        if ((userMap['phone']?.toString() ?? '').isNotEmpty)
-          'contact': userMap['phone'].toString(),
-      },
-      'theme': {'color': '#094943'},
-    };
+    final user = AuthService.getStoredUser();
+    final purchaseParam = PlayBillingService.buildPurchaseParam(
+      productDetails: storeProduct,
+      applicationUserName: user != null ? '${user.id}' : null,
+    );
 
     try {
-      setState(() => _isProcessing = false);
-      _razorpay.open(options);
-    } catch (e) {
-      if (mounted) {
+      final launched = (!plan.isRecurring && plan.expiryDays > 0)
+          ? await _billingClient.buyConsumable(purchaseParam: purchaseParam, autoConsume: true)
+          : await _billingClient.buyNonConsumable(purchaseParam: purchaseParam);
+
+      if (!launched && mounted) {
         setState(() {
           _isProcessing = false;
           _pendingPlanId = null;
@@ -217,6 +412,18 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
           iconColor: Colors.redAccent,
         );
       }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isProcessing = false;
+        _pendingPlanId = null;
+      });
+      AppDialogs.showToastModal(
+        context,
+        message: context.tr('payment_not_completed'),
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
     }
   }
 
@@ -375,7 +582,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                                                       ),
                                                       const SizedBox(height: 2),
                                                       Text(
-                                                        '${tx.razorpayPaymentId ?? tx.razorpayOrderId ?? '#${tx.id}'} • ${tx.trCreatedAtHuman}',
+                                                        '${tx.googlePlayOrderId ?? tx.razorpayPaymentId ?? tx.razorpayOrderId ?? '#${tx.id}'} • ${tx.billingProvider == 'google_play' ? 'Google Play' : 'Razorpay'} • ${tx.trCreatedAtHuman}',
                                                         style: TextStyle(
                                                           fontSize: 11,
                                                           color: AppTheme.textSecondary(ctx),
@@ -477,6 +684,11 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: context.tr('restore_purchases'),
+            icon: const Icon(Icons.restore_rounded),
+            onPressed: _handleRestorePurchases,
+          ),
+          IconButton(
             tooltip: context.tr('subscription_history'),
             icon: const Icon(Icons.history_rounded),
             onPressed: _showHistorySheet,
@@ -536,6 +748,32 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                             style: TextStyle(
                               fontSize: 12.5,
                               color: AppTheme.textSecondary(context),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: primaryDark.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: primaryDark.withValues(alpha: 0.2)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.verified_user_rounded, size: 14, color: primaryDark),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    context.tr('google_play_secure_billing'),
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: primaryDark,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -622,6 +860,10 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
               runSpacing: 6,
               children: [
                 _bannerPill(Icons.schedule_rounded, active.trExpiryLabel),
+                if (active.isRecurring)
+                  _bannerPill(Icons.autorenew_rounded, active.trBillingCycleLabel),
+                if (active.autoRenew)
+                  _bannerPill(Icons.verified_outlined, context.tr('auto_renews_badge')),
                 _bannerPill(
                   active.adsEnabled ? Icons.campaign_outlined : Icons.auto_awesome_rounded,
                   active.trAdsLabel,
@@ -740,6 +982,11 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
 
   Widget _buildPlanCard(BuildContext context, SubscriptionPlanItem plan) {
     final primaryDark = AppTheme.primary(context);
+    final storeProduct = !plan.isFree
+        ? PlayBillingService.resolveProductForPlan(_storeProducts, plan)
+        : null;
+    final displayPrice = storeProduct?.price ?? plan.trFormattedAmount;
+    final cycleText = plan.isRecurring ? plan.trBillingCycleLabel : plan.trExpiryLabel;
 
     String ctaLabel;
     if (plan.actionState == 'current') {
@@ -753,11 +1000,11 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
           ? context.tr('renew_free_plan')
           : context.tr('activate_free_plan');
     } else if (plan.actionState == 'upgrade') {
-      ctaLabel = context.trParams('upgrade_for_amount', {'amount': plan.trFormattedAmount});
+      ctaLabel = context.trParams('upgrade_for_amount', {'amount': displayPrice});
     } else if (plan.actionState == 'renew') {
-      ctaLabel = context.trParams('renew_for_amount', {'amount': plan.trFormattedAmount});
+      ctaLabel = context.trParams('renew_for_amount', {'amount': displayPrice});
     } else {
-      ctaLabel = context.trParams('subscribe_for_amount', {'amount': plan.trFormattedAmount});
+      ctaLabel = context.trParams('subscribe_for_amount', {'amount': displayPrice});
     }
 
     return Container(
@@ -816,7 +1063,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                plan.trFormattedAmount,
+                displayPrice,
                 style: TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w900,
@@ -827,7 +1074,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
-                  '/ ${plan.trExpiryLabel}',
+                  '/ $cycleText',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
@@ -836,27 +1083,96 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                 ),
               ),
               const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: plan.adsEnabled
-                      ? const Color(0xFFFEF3C7)
-                      : const Color(0xFFDCFCE7),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  plan.trAdsLabel,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: plan.adsEnabled
-                        ? const Color(0xFF92400E)
-                        : const Color(0xFF166534),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (!plan.isFree)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: plan.isRecurring
+                            ? const Color(0xFFE0E7FF)
+                            : AppTheme.background(context),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: plan.isRecurring
+                              ? const Color(0xFF818CF8)
+                              : AppTheme.border(context),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            plan.isRecurring
+                                ? Icons.autorenew_rounded
+                                : Icons.bolt_rounded,
+                            size: 11,
+                            color: plan.isRecurring
+                                ? const Color(0xFF4338CA)
+                                : AppTheme.textSecondary(context),
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            context.tr(
+                              plan.isRecurring
+                                  ? 'billing_recurring_label'
+                                  : 'billing_one_time_label',
+                            ),
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: plan.isRecurring
+                                  ? const Color(0xFF4338CA)
+                                  : AppTheme.textSecondary(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: plan.adsEnabled
+                          ? const Color(0xFFFEF3C7)
+                          : const Color(0xFFDCFCE7),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      plan.trAdsLabel,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: plan.adsEnabled
+                            ? const Color(0xFF92400E)
+                            : const Color(0xFF166534),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ],
           ),
+          if (!plan.isFree && plan.isRecurring) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(Icons.autorenew_rounded, size: 13, color: primaryDark),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    context.tr('renews_automatically_note'),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.textSecondary(context),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (plan.roleLimits.isNotEmpty) ...[
             const SizedBox(height: 14),
             Divider(height: 1, color: AppTheme.divider(context)),
